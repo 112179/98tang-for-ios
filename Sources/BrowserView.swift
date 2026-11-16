@@ -1,0 +1,197 @@
+import SwiftUI
+import WebKit
+
+struct BrowserWebView: UIViewRepresentable {
+    @ObservedObject var model: BrowserModel
+
+    static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.defaultWebpagePreferences.preferredContentMode = .mobile
+        cfg.defaultWebpagePreferences.allowsContentJavaScript = true
+        cfg.websiteDataStore = .default()
+
+        let ucc = WKUserContentController()
+        ucc.addUserScript(WKUserScript(source: Injected.js,
+                                       injectionTime: .atDocumentStart,
+                                       forMainFrameOnly: false))
+        ucc.add(context.coordinator, name: "sht")
+        cfg.userContentController = ucc
+
+        let wv = WKWebView(frame: .zero, configuration: cfg)
+        wv.customUserAgent = Self.userAgent
+        wv.allowsBackForwardNavigationGestures = true
+        wv.scrollView.contentInsetAdjustmentBehavior = .never
+        wv.navigationDelegate = context.coordinator
+        wv.uiDelegate = context.coordinator
+        wv.isOpaque = false
+        wv.backgroundColor = .systemBackground
+        wv.scrollView.backgroundColor = .systemBackground
+        if #available(iOS 16.4, *) { wv.isInspectable = true }
+
+        // 让站点直接下发触屏模板，避免首页是 1280 宽的桌面版
+        for c in Self.mobileCookies() {
+            wv.configuration.websiteDataStore.httpCookieStore.setCookie(c)
+        }
+
+        context.coordinator.observe(wv)
+        model.webView = wv
+        model.open()
+        return wv
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    static func mobileCookies() -> [HTTPCookie] {
+        var out: [HTTPCookie] = []
+        let exp = Date().addingTimeInterval(60 * 60 * 24 * 180)
+        for (name, value) in [("mobile", "2"), ("mobilev", "2")] {
+            let props: [HTTPCookiePropertyKey: Any] = [
+                .domain: ".sehuatang.net",
+                .path: "/",
+                .name: name,
+                .value: value,
+                .expires: exp,
+            ]
+            if let c = HTTPCookie(properties: props) { out.append(c) }
+        }
+        return out
+    }
+
+    // MARK: - Coordinator
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+        private let model: BrowserModel
+        private var observations: [NSKeyValueObservation] = []
+
+        init(model: BrowserModel) {
+            self.model = model
+        }
+
+        func observe(_ wv: WKWebView) {
+            observations.append(wv.observe(\.estimatedProgress, options: [.new]) { [weak self] w, _ in
+                DispatchQueue.main.async { self?.model.progress = w.estimatedProgress }
+            })
+            observations.append(wv.observe(\.title, options: [.new]) { [weak self] w, _ in
+                guard let t = w.title, !t.isEmpty else { return }
+                DispatchQueue.main.async { self?.model.title = t }
+            })
+            observations.append(wv.observe(\.canGoBack, options: [.new]) { [weak self] w, _ in
+                DispatchQueue.main.async { self?.model.canBack = w.canGoBack }
+            })
+            observations.append(wv.observe(\.canGoForward, options: [.new]) { [weak self] w, _ in
+                DispatchQueue.main.async { self?.model.canForward = w.canGoForward }
+            })
+            observations.append(wv.observe(\.isLoading, options: [.new]) { [weak self] w, _ in
+                DispatchQueue.main.async { self?.model.isLoading = w.isLoading }
+            })
+        }
+
+        deinit { observations.forEach { $0.invalidate() } }
+
+        // 注入脚本回执
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            if message.name == "sht" {
+                var items: [[String]] = []
+                if let body = message.body as? [String: Any],
+                   let arr = body["items"] as? [[String]] {
+                    items = arr
+                }
+                DispatchQueue.main.async {
+                    self.model.jsAlive = true
+                    if !items.isEmpty { self.model.diag = items }
+                }
+                return
+            }
+
+        }
+
+        func webView(_ webView: WKWebView,
+                     runJavaScriptAlertPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo,
+                     completionHandler: @escaping () -> Void) {
+            presentAlert(title: "提示", message: message, confirm: nil) { _ in completionHandler() }
+        }
+
+        func webView(_ webView: WKWebView,
+                     runJavaScriptConfirmPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo,
+                     completionHandler: @escaping (Bool) -> Void) {
+            presentAlert(title: "请确认", message: message, confirm: "确定") { completionHandler($0) }
+        }
+
+        private func presentAlert(title: String, message: String, confirm: String?,
+                                  completion: @escaping (Bool) -> Void) {
+            guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+                  let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else {
+                completion(false); return
+            }
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: confirm == nil ? "知道了" : "取消", style: .cancel) { _ in completion(false) })
+            if let confirm { alert.addAction(UIAlertAction(title: confirm, style: .default) { _ in completion(true) }) }
+            var controller = root
+            while let next = controller.presentedViewController { controller = next }
+            controller.present(alert, animated: true)
+        }
+
+        // MARK: navigation
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            DispatchQueue.main.async { self.model.isLoading = true }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            DispatchQueue.main.async {
+                self.model.isLoading = false
+                self.model.failedMessage = nil
+                self.model.syncState()
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            handle(error)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            handle(error)
+        }
+
+        private func handle(_ error: Error) {
+            let ns = error as NSError
+            if ns.code == NSURLErrorCancelled { return }
+            if ns.domain == "WebKitErrorDomain" && (ns.code == 102 || ns.code == 204) { return }
+            DispatchQueue.main.async {
+                self.model.isLoading = false
+                self.model.failedMessage = error.localizedDescription
+            }
+        }
+
+        func webView(_ webView: WKWebView,
+                     decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            // target=_blank / window.open 在单 WebView 里走当前页
+            if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
+                webView.load(URLRequest(url: url))
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView,
+                     createWebViewWith configuration: WKWebViewConfiguration,
+                     for navigationAction: WKNavigationAction,
+                     windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = navigationAction.request.url {
+                webView.load(URLRequest(url: url))
+            }
+            return nil
+        }
+    }
+}
