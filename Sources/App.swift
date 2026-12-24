@@ -31,17 +31,18 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var cloud115Sheet: Cloud115SheetRequest? = nil
     @Published var showAccountManager = false
     @Published var showLayoutSettings = false
+    @Published var showSiteSettings = false
     let accountStore = ForumAccountStore.shared
     let layout = LayoutSettings.shared
 
     weak var webView: WKWebView?
 
-    let homeURL = URL(string: "https://www.sehuatang.net/forum.php?mobile=2")!
-    // 首次进入若被年龄门拦下，点“进入”后回到这里
-    let rootHost = "sehuatang.net"
+    var homeURL: URL { site.homeURL }
+    var rootHost: String { site.hostSuffix }
+    let site = SiteConfig.shared
 
     func open(_ url: URL? = nil) {
-        let target = url ?? homeURL
+        let target = url.map { site.rewriteLegacyURL($0) } ?? homeURL
         guard let wv = webView else { return }
         failedMessage = nil
         wv.load(URLRequest(url: target, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
@@ -53,7 +54,9 @@ final class BrowserModel: NSObject, ObservableObject {
 
     func openSettingsMenu() {
         presentAlertSheet(title: "更多功能", message: nil, actions: [
+            ("自定义网址 / 广告屏蔽", { [weak self] in self?.showSiteSettings = true }),
             ("界面布局调整", { [weak self] in self?.showLayoutSettings = true }),
+            ("手动点选屏蔽广告", { [weak self] in self?.startManualBlock() }),
             ("账号密码管理", { [weak self] in self?.showAccountManager = true }),
             ("网页强化设置", { [weak self] in self?.openWebSettings() })
         ])
@@ -62,7 +65,7 @@ final class BrowserModel: NSObject, ObservableObject {
     func openWebSettings() {
         webView?.evaluateJavaScript("window.SHTSettings ? SHTSettings.open() : 'unavailable'") { [weak self] result, _ in
             if result as? String == "unavailable" {
-                self?.open(URL(string: "https://www.sehuatang.net/home.php?mod=spacecp&ac=enhancer&mobile=2")!)
+                if let self { self.open(URL(string: self.site.baseURLString + "/home.php?mod=spacecp&ac=enhancer&mobile=2")) }
             }
         }
     }
@@ -146,6 +149,26 @@ final class BrowserModel: NSObject, ObservableObject {
     func goForward() {
         guard let wv = webView, wv.canGoForward else { return }
         wv.goForward()
+    }
+
+    func startManualBlock() {
+        webView?.evaluateJavaScript("window.SHTManualBlock ? (window.SHTManualBlock.enterPick(), 'ok') : 'no'") { [weak self] result, _ in
+            if result as? String != "ok" { self?.reload() }
+        }
+    }
+
+    func applySiteRewrite() {
+        guard let wv = webView else { return }
+        let legacyHosts = ["sehuatang.net"]
+        let info: [String: Any] = [
+            "base": site.baseURLString,
+            "rewrite": site.rewriteForumLinks,
+            "legacyHosts": legacyHosts
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: info),
+           let json = String(data: data, encoding: .utf8) {
+            wv.evaluateJavaScript("window.SHTManualBlock && window.SHTManualBlock.rewriteLinks(\(json))", completionHandler: nil)
+        }
     }
 
     func scrollToTop() {

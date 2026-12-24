@@ -33,6 +33,9 @@ struct RootView: View {
             LayoutSettingsView(settings: model.layout, webView: model.webView, onClose: { model.showLayoutSettings = false })
                 .onAppear { model.layout.apply(to: model.webView) }
         }
+        .sheet(isPresented: $model.showSiteSettings) {
+            SiteSettingsView(model: model)
+        }
         .sheet(isPresented: $model.showAccountManager) {
             AccountManagerView(store: model.accountStore, webView: model.webView, onClose: { model.showAccountManager = false })
         }

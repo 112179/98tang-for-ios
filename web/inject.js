@@ -152,6 +152,7 @@
     }
 
     var items = [];
+    if (window.SHTManualBlock) items.push({ icon: '🚫', label: '屏蔽广告', run: function () { window.SHTManualBlock.enterPick(); } });
     items.push({ icon: '★', label: '收藏', on: !!store('sht_fav')[t], run: function (b) { doFav(t, favEl, b); } });
     if (rateEl) items.push({ icon: '👍', label: '评分', on: !!store('sht_rate')[t], run: function (b) {
       rateEl.click(); var s = store('sht_rate'); s[t] = 1; store('sht_rate', s); b.classList.add('on'); } });

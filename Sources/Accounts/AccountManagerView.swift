@@ -119,7 +119,7 @@ struct AccountManagerView: View {
                     }
                 } else {
                     onClose()
-                    wv?.load(URLRequest(url: URL(string: "https://www.sehuatang.net/member.php?mod=logging&action=login&mobile=2")!))
+                    wv?.load(URLRequest(url: URL(string: SiteConfig.shared.baseURLString + "/member.php?mod=logging&action=login&mobile=2")!))
                     let fillJS = script
                     // 登录页加载完成后延时填入两次，确保触屏模板/弹窗渲染完成
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {

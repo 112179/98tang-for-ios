@@ -39,7 +39,7 @@ struct BrowserWebView: UIViewRepresentable {
         if #available(iOS 16.4, *) { wv.isInspectable = true }
 
         // 让站点直接下发触屏模板，避免首页是 1280 宽的桌面版
-        for c in Self.mobileCookies() {
+        for c in Self.mobileCookies(forDomain: model.site.cookieDomain) {
             wv.configuration.websiteDataStore.httpCookieStore.setCookie(c)
         }
 
@@ -51,12 +51,12 @@ struct BrowserWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    static func mobileCookies() -> [HTTPCookie] {
+    static func mobileCookies(forDomain domain: String = ".sehuatang.net") -> [HTTPCookie] {
         var out: [HTTPCookie] = []
         let exp = Date().addingTimeInterval(60 * 60 * 24 * 180)
         for (name, value) in [("mobile", "2"), ("mobilev", "2")] {
             let props: [HTTPCookiePropertyKey: Any] = [
-                .domain: ".sehuatang.net",
+                .domain: domain,
                 .path: "/",
                 .name: name,
                 .value: value,
@@ -182,6 +182,7 @@ struct BrowserWebView: UIViewRepresentable {
                 self.model.failedMessage = nil
                 self.model.syncState()
                 self.model.layout.apply(to: webView)
+                self.model.applySiteRewrite()
             }
         }
 
@@ -206,6 +207,15 @@ struct BrowserWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            // 自定义镜像站开启链接替换时，点原域名链接自动跳到新域名
+            if let url = navigationAction.request.url {
+                let rewritten = self.model.site.rewriteLegacyURL(url)
+                if rewritten != url {
+                    decisionHandler(.cancel)
+                    webView.load(URLRequest(url: rewritten))
+                    return
+                }
+            }
             // target=_blank / window.open 在单 WebView 里走当前页
             if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
                 webView.load(URLRequest(url: url))
