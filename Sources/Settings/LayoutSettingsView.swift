@@ -13,6 +13,7 @@ struct LayoutSettingsView: View {
                     Toggle("固定横向位置（禁止左右滑动移位）", isOn: $settings.lockHorizontal)
                         .onChange(of: settings.lockHorizontal) { _ in apply() }
                     Text("开启后网页无法左右拖动，位置固定居中，避免横向漂移导致顶栏错位。")
+                    Toggle("帖子图片横向排列可滑动浏览", isOn: $settings.horizontalPhotos)
                         .font(.caption).foregroundStyle(.secondary)
                 } header: {
                     Text("横向固定")
@@ -65,6 +66,7 @@ struct LayoutSettingsView: View {
         .onChange(of: settings.fabScale) { _ in apply() }
         .onChange(of: settings.showQuickFab) { _ in apply() }
         .onChange(of: settings.showAcctBar) { _ in apply() }
+        .onChange(of: settings.horizontalPhotos) { _ in apply() }
         .onChange(of: settings.topExtra) { _ in apply() }
         .onChange(of: settings.sidePadding) { _ in apply() }
         .onChange(of: settings.fontScale) { _ in apply() }

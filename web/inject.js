@@ -593,6 +593,7 @@
   /* ---------- 9. 启动 ---------- */
   function boot() {
     try { paint(); } catch (e) {}
+    setTimeout(function () { try { arrangePhotos(true); } catch (e) {} }, 600);
     try { forceMobile(); } catch (e) {}
     try { killAdClicks(); } catch (e) {}
     try { quick(); } catch (e) {}
@@ -630,6 +631,70 @@
     try { report(); } catch (e) {} boot(); setTimeout(function () { try { report(); } catch (e) {} }, 2500);
   }
 /* ---------- 10. 自定义界面布局与固定横向位置（由 LayoutSettings 实时调用） ---------- */
+  /* 帖子图片横向排列：把正文里相邻的 2+ 张图片就地合并为可横向滑动的轨道，保留图文顺序 */
+  function collectRuns(rootEl, enable) {
+    var nodes = Array.prototype.slice.call(rootEl.childNodes);
+    var run = [];
+    var runs = [];
+    function flush() {
+      if (run.length >= 2) runs.push(run.slice());
+      run = [];
+    }
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.nodeType === 1) {
+        var tag = n.tagName;
+        if (tag === 'BR' || tag === 'P' || tag === 'DIV' || tag === 'A' || tag === 'IMG') {
+          // 判断该块是否只含图片（和少量空白文本）
+          var imgs = (tag === 'IMG') ? [n] : (n.querySelectorAll ? n.querySelectorAll('img') : []);
+          var text = (n.textContent || '').replace(/\s+/g, '');
+          var onlyImg = imgs.length > 0 && text.length <= 4;
+          if (onlyImg && !n.classList.contains('sht-hscroll')) {
+            for (var j = 0; j < imgs.length; j++) run.push({ img: imgs[j], block: tag === 'A' || tag === 'P' || tag === 'DIV' ? n : imgs[j] });
+            continue;
+          }
+        }
+      }
+      flush();
+    }
+    flush();
+    for (var r = 0; r < runs.length; r++) {
+      var items = runs[r];
+      // 避免误移动已被别的轨道包含的节点
+      var valid = [];
+      for (var k = 0; k < items.length; k++) {
+        var blk = items[k].block;
+        if (blk.parentNode === rootEl) valid.push(items[k]);
+        else if (blk.parentNode && blk.parentNode.parentNode === rootEl && blk.parentNode.tagName === 'P' && (blk.parentNode.textContent || '').trim() === '') {
+          // 包裹空白 P 时直接跳过该块整体由外面处理
+        }
+      }
+      if (valid.length < 2) continue;
+      var track = document.createElement('div');
+      track.className = 'sht-hscroll';
+      rootEl.insertBefore(track, valid[0].block);
+      for (var m = 0; m < valid.length; m++) {
+        track.appendChild(valid[m].block);
+      }
+    }
+  }
+
+  function arrangePhotos(enable) {
+    try {
+      if (enable) {
+        var msgs = document.querySelectorAll('.message, .t_f');
+        for (var m = 0; m < msgs.length; m++) {
+          collectRuns(msgs[m], true);
+        }
+      }
+      // 列表缩略图：多图卡片加横向滑动类
+      var thumbs = document.querySelectorAll('.n5_htnrtp');
+      for (var t = 0; t < thumbs.length; t++) {
+        if (thumbs[t].querySelectorAll('img').length >= 2) thumbs[t].classList.toggle('sht-hthumb', enable);
+      }
+    } catch (e) {}
+  }
+
   function shtApplyLayout(opts) {
     try {
       if (!opts || typeof opts !== 'object') return false;
@@ -664,7 +729,16 @@
       }
       css += '#__qa .qa-fab { transform: scale(' + (parseFloat(opts.fabScale) || 1) + ') !important; transform-origin: ' + (opts.fabSideLeft ? 'bottom left' : 'bottom right') + ' !important; }\n';
       css += '#__qa { transform: none !important; }\n';
+      // 横向图片排列类挂在 html 上
+      var rootEl = document.documentElement;
+      if (opts.horizontalPhotos !== false) {
+        rootEl.classList.add('sht-hphoto');
+        css += 'html.sht-hphoto body { overflow-x: hidden !important; }\n';
+      } else {
+        rootEl.classList.remove('sht-hphoto');
+      }
       st.textContent = css;
+      arrangePhotos(opts.horizontalPhotos !== false);
 
       var qa = document.getElementById('__qa');
       if (qa) {

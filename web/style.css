@@ -164,3 +164,77 @@
   a.scrolltop, .scrolltop { display: none !important; }
   .h10, .h15 { height: 8px !important; }
 }
+
+
+/* 帖子图片横向排列与滑动浏览（默认开启，可通过「界面布局调整」关闭） */
+html.sht-hphoto .sht-hscroll {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  scroll-snap-type: x proximity;
+  margin: 8px 0 12px 0 !important;
+  padding: 2px 2px 6px 2px !important;
+  max-width: 100% !important;
+  white-space: nowrap;
+  scrollbar-width: none !important;
+}
+html.sht-hphoto .sht-hscroll::-webkit-scrollbar { display: none !important; }
+html.sht-hphoto .sht-hscroll > img,
+html.sht-hphoto .sht-hscroll > a,
+html.sht-hphoto .sht-hscroll > div {
+  flex: 0 0 72% !important;
+  width: 72% !important;
+  max-width: 72% !important;
+  margin: 0 !important;
+  scroll-snap-align: start;
+}
+html.sht-hphoto .sht-hscroll img {
+  width: 100% !important;
+  height: 210px !important;
+  max-height: 210px !important;
+  object-fit: cover !important;
+  border-radius: 10px !important;
+  display: block !important;
+}
+html.sht-hphoto .n5_htnrtp.sht-hthumb,
+html.sht-hphoto .n5_htnrtp .ztyzjj {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none !important;
+}
+html.sht-hphoto .n5_htnrtp.sht-hthumb::-webkit-scrollbar,
+html.sht-hphoto .n5_htnrtp .ztyzjj::-webkit-scrollbar { display: none !important; }
+html.sht-hphoto .n5_htnrtp.sht-hthumb a,
+html.sht-hphoto .n5_htnrtp .ztyzjj a {
+  flex: 0 0 62% !important;
+  width: 62% !important;
+}
+html.sht-hphoto .n5_htnrtp.sht-hthumb img {
+  width: 100% !important;
+  height: 170px !important;
+  max-height: 170px !important;
+  object-fit: cover !important;
+}
+
+
+/* 关闭横向图片模式时，已生成的轨道退回普通纵向排列 */
+html:not(.sht-hphoto) .sht-hscroll {
+  display: block !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html:not(.sht-hphoto) .sht-hscroll img {
+  height: auto !important;
+  max-width: 100% !important;
+  margin: 10px auto !important;
+}

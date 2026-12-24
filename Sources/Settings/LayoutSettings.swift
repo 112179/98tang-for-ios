@@ -18,6 +18,7 @@ final class LayoutSettings: ObservableObject {
     @Published var fabScale: Double = 1.0 { didSet { save() } }        // ⚡ 大小缩放 0.8 ... 1.5
     @Published var showQuickFab: Bool = true { didSet { save() } }     // 显示 ⚡ 快捷按钮
     @Published var showAcctBar: Bool = true { didSet { save() } }      // 显示 🔑 账号浮条
+    @Published var horizontalPhotos: Bool = true { didSet { save() } }   // 帖子图片横向滑动排列
 
     private let prefix = "layout."
 
@@ -43,6 +44,7 @@ final class LayoutSettings: ObservableObject {
         fabScale = num("fabScale", 1.0)
         showQuickFab = flag("showQuickFab", true)
         showAcctBar = flag("showAcctBar", true)
+        horizontalPhotos = flag("horizontalPhotos", true)
     }
 
     private func save() {
@@ -58,6 +60,7 @@ final class LayoutSettings: ObservableObject {
         d.set(fabScale, forKey: prefix + "fabScale")
         d.set(showQuickFab, forKey: prefix + "showQuickFab")
         d.set(showAcctBar, forKey: prefix + "showAcctBar")
+        d.set(horizontalPhotos, forKey: prefix + "horizontalPhotos")
     }
 
     func resetDefaults() {
@@ -72,6 +75,7 @@ final class LayoutSettings: ObservableObject {
         fabScale = 1.0
         showQuickFab = true
         showAcctBar = true
+        horizontalPhotos = true
     }
 
     func apply(to wv: WKWebView?) {
@@ -94,6 +98,7 @@ final class LayoutSettings: ObservableObject {
             "fabScale": fabScale,
             "showQuickFab": showQuickFab,
             "showAcctBar": showAcctBar,
+            "horizontalPhotos": horizontalPhotos,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: dict),
               let json = String(data: data, encoding: .utf8) else { return }
