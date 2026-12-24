@@ -24,17 +24,37 @@
   a { text-decoration: none; }
   img { max-width: 100%; }
 
-  /* 顶栏完全交还给站点，不做任何覆盖（避免内容被顶到头部下面） */
+  /* 顶部固定栏由站点负责，内容顶部偏移由 inject.js 在外层容器上幂等计算，避免遮挡分类栏 */
 
-  /* 排序 / 筛选 */
+  /* 排序 / 筛选：分类栏必须可见且可点击，不能被固定头部盖住 */
   .n5_ztflsx, .n5_zdtys {
+    position: relative !important;
+    top: auto !important;
+    z-index: 1 !important;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    height: auto !important;
+    min-height: 36px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overflow-y: visible !important;
     background: #fff !important;
     border: 0 !important;
     border-bottom: 1px solid rgba(16, 24, 40, .07) !important;
     margin: 0 !important;
     padding: 6px 12px !important;
   }
-  .n5_zdtys .orderby { display: flex !important; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .n5_ztflsx ul, .n5_zdtys ul {
+    display: flex !important;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 0;
+    margin: 0;
+  }
+  .n5_zdtys .orderby { display: flex !important; gap: 8px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
   .n5_zdtys .orderby a {
     flex: 0 0 auto; font-size: 13px !important; line-height: 1;
     padding: 8px 14px; border-radius: 999px;
@@ -43,8 +63,9 @@
   .n5_zdtys .orderby a.xw1, .n5_zdtys .orderby a.on {
     background: #c2185b !important; color: #fff !important; font-weight: 600;
   }
-  .n5_ztflsx ul, .n5_zdtys ul { display: flex !important; gap: 8px; overflow-x: auto; padding: 4px 0; }
   .n5_ztflsx li, .n5_zdtys li { flex: 0 0 auto; font-size: 13px; }
+  .n5_ztflsx a { display: inline-block; padding: 6px 12px; border-radius: 999px; background: #f1f2f4; color: #4b5563 !important; font-size: 13px; }
+  .n5_ztflsx a.xw1, .n5_ztflsx a.on { background: #c2185b !important; color: #fff !important; font-weight: 600; }
 
   /* 列表卡片 */
   .threadlist { background: transparent !important; padding: 8px 12px 12px !important; }
