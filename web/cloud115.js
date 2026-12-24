@@ -333,14 +333,12 @@
     setTimeout(injectQuickEntry, 2000);
   }
   try { document.addEventListener('DOMContentLoaded', scheduleQuickEntry); } catch (e) {}
-  var qTimer = setInterval(function () {
-    injectQuickEntry();
-    if (!document.getElementById('__qa') || qTimerCount > 20) {
-      if (qTimerCount > 20) clearInterval(qTimer);
-    }
-    qTimerCount++;
-  }, 1000);
   var qTimerCount = 0;
+  var qTimer = setInterval(function () {
+    qTimerCount++;
+    injectQuickEntry();
+    if (qTimerCount >= 20) clearInterval(qTimer);
+  }, 1000);
   scheduleQuickEntry();
 
   start();
