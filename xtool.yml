@@ -1,0 +1,4 @@
+version: 1
+bundleID: com.minis.98tang
+iconPath: Support/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+infoPath: Support/Info-xtool.plist
