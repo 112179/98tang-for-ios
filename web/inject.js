@@ -344,132 +344,195 @@
   }
 
 
-  /* ---------- 8. 头部遮挡自愈（幂等：只在外层容器加 padding-top，让分类栏盒子本身下移） ---------- */
-  var TOP_GAP = 6;             /* 固定头部底边与分类栏顶边的最小间距 */
-  var MAX_OFFSET = 240;        /* 防止异常布局导致无限增高 */
+  /* ---------- 8. 头部遮挡自愈（通用：覆盖帖子列表分类栏、论坛-版块侧边栏及任意首块） ---------- */
+  var TOP_GAP = 6;
+  var MAX_OFFSET = 260;
   var lastUrl = '';
-  var appliedEls = [];         /* {el, value, priority} 保存 inline 原值，先精确还原再重算 */
-  var baseComputedPT = null;   /* WeakMap 记录每个容器原始 computed padding-top */
-  if (typeof WeakMap !== 'undefined') baseComputedPT = new WeakMap();
+  var bodyOrigInline = null;
+  var bodyOrigPrio = '';
+  var bodyCaptured = false;
+  var fixedTouched = [];   /* {el, value, priority} 被调整过的 fixed/sticky 侧栏原始 inline top */
 
-  function isLayoutEl(el) {
-    if (!el || el === document.documentElement) return false;
+  function isFixedTopBar(el) {
+    if (!el || !el.getBoundingClientRect) return false;
     var tag = el.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META' ||
-        tag === 'NOSCRIPT' || tag === 'TEMPLATE' || tag === 'IFRAME') return false;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'HTML' || tag === 'BODY') return false;
     var cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' && cs.position !== 'sticky') return false;
     if (cs.display === 'none' || cs.visibility === 'hidden') return false;
-    if (cs.position === 'fixed' || cs.position === 'absolute') return false;
+    var r = el.getBoundingClientRect();
+    if (r.height < 32 || r.height > 140 || r.width < window.innerWidth * 0.65) return false;
+    if (r.top < -20 || r.top > 30) return false;
     return true;
   }
 
-  /* 找到能整体带动分类栏/排序栏下移的外层流式容器 */
-  function pickContainer(anchor) {
-    if (!anchor) return document.body;
-    var fixed = fixedBar();
-    var preferred = ['#wp', '#ct', '.wp', '.ct', 'main', '#main'];
-    for (var i = 0; i < preferred.length; i++) {
-      var nodes = document.querySelectorAll(preferred[i]);
-      for (var k = 0; k < nodes.length; k++) {
-        var n = nodes[k];
-        if (n !== anchor && n.contains(anchor) && isLayoutEl(n) &&
-            !(fixed && n === fixed) && (!fixed || !n.contains(fixed))) {
-          return n;
-        }
-      }
-    }
-    var cur = anchor.parentElement || anchor.parentNode;
-    var best = document.body;
-    while (cur && cur !== document.documentElement) {
-      if (cur === document.body) { best = document.body; break; }
-      if (!isLayoutEl(cur)) break;
-      if (fixed && (cur === fixed || cur.contains(fixed))) break;
-      best = cur;
-      cur = cur.parentElement || cur.parentNode;
-    }
-    return best || document.body;
+  function isOwnOverlay(el) {
+    if (!el) return false;
+    if (el.id === '__qa' || el.id === '__toast' || el.id === '__sht_settings' || el.id === '__sht_css') return true;
+    if (el.id === 'sht-cloud115-fab') return true;
+    if (el.classList && (el.classList.contains('ese-quick-button-container') ||
+        el.classList.contains('ese-filter-container') ||
+        el.classList.contains('ese-config-panel-container') ||
+        el.classList.contains('ese-loading-indicator'))) return true;
+    return false;
   }
 
-  function basePaddingOf(el) {
-    if (baseComputedPT) {
-      var cached = baseComputedPT.get(el);
-      if (cached !== undefined) return cached;
+  function isBottomBar(r) {
+    var vh = window.innerHeight || 844;
+    return r.top >= vh - 180 && r.height < 160;
+  }
+
+  function findTopBars() {
+    var bars = [];
+    var all = document.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (isOwnOverlay(el)) continue;
+      if (isFixedTopBar(el)) {
+        // 避免把子块重复算进父级之外：只要自身宽度够就行，统一记录
+        bars.push(el);
+      }
     }
-    var v = parseFloat(getComputedStyle(el).paddingTop) || 0;
-    if (baseComputedPT) baseComputedPT.set(el, v);
-    return v;
+    // 也兼容站点常见头部 class（即便 computed position 在测试桩或站点样式中不同）
+    var named = document.querySelectorAll('.n5_tbys, .n5_tbysx, .n5_tbfx, #hd, header');
+    for (var j = 0; j < named.length; j++) {
+      var b = named[j];
+      var cs = getComputedStyle(b);
+      var r = b.getBoundingClientRect();
+      if (bars.indexOf(b) < 0 && r.height >= 32 && r.height <= 140 && r.bottom > 20 && r.top <= 20 &&
+          (cs.position === 'fixed' || cs.position === 'sticky')) {
+        bars.push(b);
+      }
+    }
+    return bars;
   }
 
   function resetOffsets() {
-    if (!appliedEls.length) return;
-    var list = appliedEls.slice();
-    appliedEls = [];
-    restoreByIndexList(list);
+    if (bodyCaptured && document.body && document.body.style) {
+      if (bodyOrigInline) {
+        if (document.body.style.setProperty) document.body.style.setProperty('padding-top', bodyOrigInline, bodyOrigPrio);
+        else document.body.style.paddingTop = bodyOrigInline;
+      } else if (document.body.style.removeProperty) {
+        document.body.style.removeProperty('padding-top');
+      } else {
+        document.body.style.paddingTop = '';
+      }
+    }
+    for (var i = 0; i < fixedTouched.length; i++) {
+      var it = fixedTouched[i];
+      if (!it.el || !it.el.style) continue;
+      if (it.value) {
+        if (it.el.style.setProperty) it.el.style.setProperty('top', it.value, it.priority || '');
+        else it.el.style.top = it.value;
+      } else if (it.el.style.removeProperty) {
+        it.el.style.removeProperty('top');
+      } else {
+        it.el.style.top = '';
+      }
+    }
+    fixedTouched = [];
+  }
+
+  function captureBodyOnce() {
+    if (bodyCaptured || !document.body || !document.body.style) return;
+    bodyCaptured = true;
+    var st = document.body.style;
+    bodyOrigInline = (st.getPropertyValue && st.getPropertyValue('padding-top')) || st.paddingTop || '';
+    bodyOrigPrio = (st.getPropertyPriority && st.getPropertyPriority('padding-top')) || '';
+  }
+
+  /* 普通流/绝对定位内容里伸进顶栏区域的最高可见元素 top（不含顶栏本身、底部导航和注入浮层） */
+  function minContentTop(bars, barBottom) {
+    var vh = window.innerHeight || 844;
+    var all = document.getElementsByTagName('*');
+    var minTop = Infinity;
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var tag = el.tagName;
+      if (tag === 'HTML' || tag === 'BODY' || tag === 'SCRIPT' || tag === 'STYLE' ||
+          tag === 'LINK' || tag === 'META' || tag === 'NOSCRIPT' || tag === 'BR' || tag === 'HR') continue;
+      var insideBar = false;
+      for (var b = 0; b < bars.length; b++) {
+        if (el === bars[b] || bars[b].contains(el)) { insideBar = true; break; }
+      }
+      if (insideBar) continue;
+      if (isOwnOverlay(el)) continue;
+      var p = el.parentElement || el.parentNode;
+      while (p && p !== document.body) {
+        if (isOwnOverlay(p)) { insideBar = true; break; }
+        p = p.parentElement || p.parentNode;
+      }
+      if (insideBar) continue;
+
+      var cs = getComputedStyle(el);
+      if (cs.position === 'fixed' || cs.position === 'sticky') continue;
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if ((parseFloat(cs.opacity || '1') || 0) <= 0.01) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 40 || r.height < 20) continue;
+      if (r.height >= vh * 1.2) continue;   // 跳过整页大背景容器，只看具体内容块
+      if (isBottomBar(r)) continue;
+      // 在顶栏附近或上方（-120 .. barBottom+30）的可见块才算遮挡候选
+      if (r.top > barBottom + 30 || r.bottom <= 0) continue;
+      if (r.top < minTop) minTop = r.top;
+    }
+    return minTop;
   }
 
   function fixHeaderOverlap() {
     try {
-      // 1. 先精确还原原始 inline 样式，再测量干净基线，确保任意次数调用幂等
+      captureBodyOnce();
       resetOffsets();
-      var bar = fixedBar();
-      if (!bar || !document.body) return;
+      var bars = findTopBars();
+      if (!bars.length) { window.__sht_fixed = 0; return; }
 
-      var barBottom = rectOf(bar).bottom;
-      var cat = catBar();
-      var sort = sortBar();
-      var anchor = (cat && isVisible(cat)) ? cat : ((sort && isVisible(sort)) ? sort : null);
-      if (!anchor) return;
-
-      var top = rectOf(anchor).top;
-      var gap = barBottom + TOP_GAP - top;
-      if (gap <= 1) {
-        window.__sht_fixed = 1;
-        return;
+      var barBottom = 0;
+      for (var i = 0; i < bars.length; i++) {
+        barBottom = Math.max(barBottom, bars[i].getBoundingClientRect().bottom);
       }
-      gap = Math.min(MAX_OFFSET, gap);
+      if (barBottom <= 0) return;
 
-      var container = pickContainer(anchor);
-      // 本轮应用的元素记录到一个临时数组里，先保护原始 inline 值
-      var touched = [];
-      function applyTo(el, extra) {
-        if (!el || !el.style || extra <= 0.5) return;
-        var hasRecord = false;
-        for (var i = 0; i < touched.length; i++) if (touched[i].el === el) hasRecord = true;
-        if (!hasRecord) {
-          var inlineVal = (el.style.getPropertyValue && el.style.getPropertyValue('padding-top')) || el.style.paddingTop || '';
-          var prio = (el.style.getPropertyPriority && el.style.getPropertyPriority('padding-top')) || '';
-          touched.push({ el: el, value: inlineVal, priority: prio });
+      var minTop = minContentTop(bars, barBottom);
+      if (isFinite(minTop) && minTop < barBottom + 4) {
+        var basePT = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+        var need = Math.min(MAX_OFFSET, barBottom + TOP_GAP - minTop);
+        var st = document.body.style;
+        if (st.setProperty) st.setProperty('padding-top', (basePT + need) + 'px', 'important');
+        else st.paddingTop = (basePT + need) + 'px';
+      }
+
+      // 处理 fixed/sticky 的左侧分类栏、悬浮工具条等（它们不受 body padding-top 影响）
+      var all = document.getElementsByTagName('*');
+      for (var k = 0; k < all.length; k++) {
+        var el = all[k];
+        if (isOwnOverlay(el)) continue;
+        var cs = getComputedStyle(el);
+        if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+        var skip = false;
+        for (var m = 0; m < bars.length; m++) {
+          if (el === bars[m] || bars[m].contains(el) || el.contains(bars[m])) { skip = true; break; }
         }
-        var target = basePaddingOf(el) + extra;
-        if (el.style.setProperty) el.style.setProperty('padding-top', target + 'px', 'important');
-        else el.style.paddingTop = target + 'px';
+        if (skip) continue;
+        var r = el.getBoundingClientRect();
+        if (r.height < 18 || r.width < 20) continue;
+        if (isBottomBar(r) || r.top > barBottom + 20) continue;
+        if (r.top >= barBottom + 4) continue;
+
+        var inlineTop = (el.style.getPropertyValue && el.style.getPropertyValue('top')) || el.style.top || '';
+        var prio = (el.style.getPropertyPriority && el.style.getPropertyPriority('top')) || '';
+        fixedTouched.push({ el: el, value: inlineTop, priority: prio });
+        var curTopPx = parseFloat(cs.top);
+        var nextTop = (isFinite(curTopPx) ? curTopPx : r.top) + (barBottom + TOP_GAP - r.top);
+        if (el.style.setProperty) el.style.setProperty('top', nextTop + 'px', 'important');
+        else el.style.top = nextTop + 'px';
       }
-      applyTo(container, gap);
-
-      // 二次检查放到下一个事件循环（浏览器已完成 reflow）再做，避免在未重排时重复累加
-      setTimeout(function () {
-        try {
-          if (!bar || !cat) return;
-          var need = bar.getBoundingClientRect().bottom + TOP_GAP - cat.getBoundingClientRect().top;
-          if (need <= 1) return;
-          need = Math.min(MAX_OFFSET, need);
-          var catParent = cat.parentElement || cat.parentNode;
-          var targetEl = (catParent && catParent !== document.documentElement && isLayoutEl(catParent)) ? catParent : document.body;
-          var curPT = parseFloat(getComputedStyle(targetEl).paddingTop) || 0;
-          applyTo(targetEl, curPT - basePaddingOf(targetEl) + need);
-          appliedEls = touched;
-        } catch (e) {}
-      }, 50);
-      appliedEls = touched;
-
       window.__sht_fixed = 1;
-      console.log('[sht] 头部遮挡补偿请求 ' + Math.round(gap) + 'px');
     } catch (e) {}
   }
 
   function scheduleFix() {
     fixHeaderOverlap();
-    var delays = [300, 1000, 2000];
+    var delays = [250, 800, 1600, 2800];
     for (var i = 0; i < delays.length; i++) {
       (function (d) { setTimeout(fixHeaderOverlap, d); })(delays[i]);
     }
@@ -510,8 +573,8 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { report(); boot(); setTimeout(report, 2500); });
+    document.addEventListener('DOMContentLoaded', function () { try { report(); } catch (e) {} boot(); setTimeout(function () { try { report(); } catch (e) {} }, 2500); });
   } else {
-    report(); boot(); setTimeout(report, 2500);
+    try { report(); } catch (e) {} boot(); setTimeout(function () { try { report(); } catch (e) {} }, 2500);
   }
 })();
