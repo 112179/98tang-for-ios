@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @ObservedObject var model: BrowserModel
+    @ObservedObject private var layout = LayoutSettings.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,6 +28,10 @@ struct RootView: View {
         }
         .sheet(item: $model.cloud115Sheet) { req in
             CloudDownload115View(initialLinks: req.links, onClose: { model.cloud115Sheet = nil })
+        }
+        .sheet(isPresented: $model.showLayoutSettings) {
+            LayoutSettingsView(settings: model.layout, webView: model.webView, onClose: { model.showLayoutSettings = false })
+                .onAppear { model.layout.apply(to: model.webView) }
         }
         .sheet(isPresented: $model.showAccountManager) {
             AccountManagerView(store: model.accountStore, webView: model.webView, onClose: { model.showAccountManager = false })
@@ -57,7 +62,7 @@ struct RootView: View {
             barButton("arrow.clockwise", enabled: true, width: 38) { model.reload() }
         }
         .padding(.horizontal, 4)
-        .frame(height: 48)
+        .frame(height: max(44, layout.barHeight))
         .background(.regularMaterial)
         .overlay(Rectangle().frame(height: 0.5).foregroundColor(Color.black.opacity(0.08)), alignment: .top)
     }
@@ -66,9 +71,9 @@ struct RootView: View {
         Button { model.openCloud115Sheet() } label: {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "arrow.down.circle")
-                    .font(.system(size: 20, weight: .medium))
+                    .font(.system(size: layout.barIconSize + 2, weight: .medium))
                     .foregroundColor(.blue)
-                    .frame(width: 50, height: 40)
+                    .frame(width: 46, height: max(40, layout.barHeight - 8))
                 if !model.detected115Links.isEmpty {
                     Text(model.detected115Links.count > 99 ? "99+" : "\(model.detected115Links.count)")
                         .font(.system(size: 9, weight: .bold))
@@ -89,8 +94,8 @@ struct RootView: View {
     private func barButton(_ symbol: String, enabled: Bool, width: CGFloat = 44, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .regular))
-                .frame(width: width, height: 40)
+                .font(.system(size: layout.barIconSize, weight: .regular))
+                .frame(width: width, height: max(40, layout.barHeight - 8))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

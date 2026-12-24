@@ -539,15 +539,18 @@
 
       var sy = scrollTopVal();
       var minDoc = minFlowDocTop(bars, barBottom, sy);
+      var delta = 0;
       if (isFinite(minDoc) && minDoc < barBottom + TOP_GAP) {
-        var basePT = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
-        var delta = Math.min(MAX_OFFSET, barBottom + TOP_GAP - minDoc);
-        var st = document.body.style;
-        if (st.setProperty) st.setProperty('padding-top', (basePT + delta) + 'px', 'important');
-        else st.paddingTop = (basePT + delta) + 'px';
+        delta = Math.min(MAX_OFFSET, barBottom + TOP_GAP - minDoc);
       }
-
-      // fixed/sticky 左侧栏等浮层不受 body padding 影响：若其顶部伸进了顶栏区域，单独把 top 推到 barBottom 下方
+      var totalDelta = Math.max(-barBottom + 8, delta + parseFloat(window.__sht_topExtra || 0));
+      if (Math.abs(totalDelta) > 0.5) {
+        var basePT = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+        var st = document.body.style;
+        var finalPT = Math.max(0, basePT + totalDelta);
+        if (st.setProperty) st.setProperty('padding-top', finalPT + 'px', 'important');
+        else st.paddingTop = finalPT + 'px';
+      }
       var all = document.getElementsByTagName('*');
       var vh = window.innerHeight || 844;
       for (var k = 0; k < all.length; k++) {
@@ -575,6 +578,8 @@
       window.__sht_fixed = 1;
     } catch (e) {}
   }
+
+  window.__shtReFixHeader = fixHeaderOverlap;
 
   function scheduleFix() {
     fixHeaderOverlap();
@@ -623,4 +628,70 @@
   } else {
     try { report(); } catch (e) {} boot(); setTimeout(function () { try { report(); } catch (e) {} }, 2500);
   }
+/* ---------- 10. 自定义界面布局与固定横向位置（由 LayoutSettings 实时调用） ---------- */
+  function shtApplyLayout(opts) {
+    try {
+      if (!opts || typeof opts !== 'object') return false;
+      var st = document.getElementById('__sht_layout_css');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = '__sht_layout_css';
+        (document.head || document.documentElement).appendChild(st);
+      }
+      var css = '';
+      if (opts.lockHorizontal !== false) {
+        css += 'html, body { overflow-x: hidden !important; max-width: 100vw !important; touch-action: pan-y pinch-zoom !important; }\n';
+        css += 'body { left: 0 !important; right: 0 !important; transform: none !important; }\n';
+      } else {
+        css += 'html, body { touch-action: auto !important; }\n';
+      }
+      var side = parseFloat(opts.sidePadding || 0);
+      if (side > 0) {
+        css += '.threadlist { padding-left: ' + (12 + side) + 'px !important; padding-right: ' + (12 + side) + 'px !important; }\n';
+        css += '.plc { margin-left: ' + (12 + side) + 'px !important; margin-right: ' + (12 + side) + 'px !important; }\n';
+        css += '.n5_ztflsx, .n5_zdtys { padding-left: ' + (12 + side) + 'px !important; padding-right: ' + (12 + side) + 'px !important; }\n';
+        css += '.n5_htmk { margin-left: ' + Math.min(8, side) + 'px !important; margin-right: ' + Math.min(8, side) + 'px !important; }\n';
+      }
+      var fs = parseFloat(opts.fontScale || 1);
+      if (fs < 0.99 || fs > 1.01) {
+        var bodyFs = Math.round(16 * fs * 10) / 10;
+        var titleFs = Math.round(16 * fs * 10) / 10;
+        var metaFs = Math.round(13 * fs * 10) / 10;
+        css += '.message, .message * { font-size: ' + bodyFs + 'px !important; }\n';
+        css += '.n5_htnrjj a { font-size: ' + titleFs + 'px !important; }\n';
+        css += '.n5_mktbmc, .n5_mktbsj, .n5_ztflsx li, .n5_zdtys .orderby a { font-size: ' + metaFs + 'px !important; }\n';
+      }
+      css += '#__qa .qa-fab { transform: scale(' + (parseFloat(opts.fabScale) || 1) + ') !important; transform-origin: ' + (opts.fabSideLeft ? 'bottom left' : 'bottom right') + ' !important; }\n';
+      css += '#__qa { transform: none !important; }\n';
+      st.textContent = css;
+
+      var qa = document.getElementById('__qa');
+      if (qa) {
+        qa.style.display = opts.showQuickFab === false ? 'none' : 'flex';
+        var offY = 196 + (parseFloat(opts.fabOffsetY) || 0);
+        if (opts.fabSideLeft) {
+          qa.style.setProperty('left', '14px', 'important');
+          qa.style.setProperty('right', 'auto', 'important');
+          qa.style.setProperty('align-items', 'flex-start', 'important');
+          qa.style.setProperty('bottom', 'calc(' + offY + 'px + env(safe-area-inset-bottom, 0px))', 'important');
+        } else {
+          qa.style.setProperty('left', 'auto', 'important');
+          qa.style.setProperty('right', '14px', 'important');
+          qa.style.setProperty('align-items', 'flex-end', 'important');
+          qa.style.setProperty('bottom', 'calc(' + offY + 'px + env(safe-area-inset-bottom, 0px))', 'important');
+        }
+      }
+      var acct = document.getElementById('__shtAcctBar');
+      if (acct) {
+        acct.style.display = opts.showAcctBar === false ? 'none' : 'flex';
+      }
+
+      // topExtra：在现有 fixHeaderOverlap 基础上额外微调 body padding-top（正数往下、负数往上）
+      var extra = parseFloat(opts.topExtra || 0);
+      window.__sht_topExtra = extra;
+      if (typeof window.__shtReFixHeader === 'function') window.__shtReFixHeader();
+      return true;
+    } catch (e) { return false; }
+  }
+  window.__shtApplyLayout = shtApplyLayout;
 })();

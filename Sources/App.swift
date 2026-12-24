@@ -30,7 +30,9 @@ final class BrowserModel: NSObject, ObservableObject {
     /// 用于 RootView 弹出的 115 云下载 sheet（item 驱动，避免连点状态错乱）
     @Published var cloud115Sheet: Cloud115SheetRequest? = nil
     @Published var showAccountManager = false
+    @Published var showLayoutSettings = false
     let accountStore = ForumAccountStore.shared
+    let layout = LayoutSettings.shared
 
     weak var webView: WKWebView?
 
@@ -51,6 +53,7 @@ final class BrowserModel: NSObject, ObservableObject {
 
     func openSettingsMenu() {
         presentAlertSheet(title: "更多功能", message: nil, actions: [
+            ("界面布局调整", { [weak self] in self?.showLayoutSettings = true }),
             ("账号密码管理", { [weak self] in self?.showAccountManager = true }),
             ("网页强化设置", { [weak self] in self?.openWebSettings() })
         ])

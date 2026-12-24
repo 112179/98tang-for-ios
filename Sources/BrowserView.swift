@@ -29,6 +29,8 @@ struct BrowserWebView: UIViewRepresentable {
         wv.customUserAgent = Self.userAgent
         wv.allowsBackForwardNavigationGestures = true
         wv.scrollView.contentInsetAdjustmentBehavior = .never
+        wv.scrollView.delegate = context.coordinator
+        wv.scrollView.alwaysBounceHorizontal = false
         wv.navigationDelegate = context.coordinator
         wv.uiDelegate = context.coordinator
         wv.isOpaque = false
@@ -67,7 +69,7 @@ struct BrowserWebView: UIViewRepresentable {
 
     // MARK: - Coordinator
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIScrollViewDelegate {
         private let model: BrowserModel
         private var observations: [NSKeyValueObservation] = []
 
@@ -166,11 +168,20 @@ struct BrowserWebView: UIViewRepresentable {
             DispatchQueue.main.async { self.model.isLoading = true }
         }
 
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            // 固定横向位置：禁止左右位移（双指缩放时不干预）
+            guard self.model.layout.lockHorizontal, !scrollView.isZooming, !scrollView.isZoomBouncing else { return }
+            if abs(scrollView.contentOffset.x) > 0.5 {
+                scrollView.contentOffset = CGPoint(x: 0, y: scrollView.contentOffset.y)
+            }
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             DispatchQueue.main.async {
                 self.model.isLoading = false
                 self.model.failedMessage = nil
                 self.model.syncState()
+                self.model.layout.apply(to: webView)
             }
         }
 
