@@ -21,6 +21,7 @@ struct BrowserWebView: UIViewRepresentable {
                                        injectionTime: .atDocumentStart,
                                        forMainFrameOnly: false))
         ucc.add(context.coordinator, name: "sht")
+        ucc.add(context.coordinator, name: "cloud115")
         cfg.userContentController = ucc
 
         let wv = WKWebView(frame: .zero, configuration: cfg)
@@ -109,7 +110,20 @@ struct BrowserWebView: UIViewRepresentable {
                 }
                 return
             }
-
+            if message.name == "cloud115", let body = message.body as? [String: Any] {
+                let type = body["type"] as? String ?? ""
+                DispatchQueue.main.async {
+                    switch type {
+                    case "detected":
+                        let links = (body["links"] as? [String]) ?? []
+                        self.model.detected115Links = links
+                    case "openSheet":
+                        self.model.openCloud115Sheet()
+                    default:
+                        break
+                    }
+                }
+            }
         }
 
         func webView(_ webView: WKWebView,

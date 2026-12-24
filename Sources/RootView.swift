@@ -24,6 +24,9 @@ struct RootView: View {
             DiagView(items: model.diag, url: model.webView?.url?.absoluteString ?? "")
                 .presentationDetents([.medium])
         }
+        .sheet(item: $model.cloud115Sheet) { req in
+            CloudDownload115View(initialLinks: req.links, onClose: { model.cloud115Sheet = nil })
+        }
     }
 
     // MARK: 底部
@@ -34,32 +37,56 @@ struct RootView: View {
                 Circle()
                     .fill(model.jsAlive ? Color.green : Color.orange)
                     .frame(width: 8, height: 8)
-                    .frame(width: 30, height: 40)
+                    .frame(width: 28, height: 40)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("注入诊断")
 
-            barButton("chevron.left", enabled: model.canBack) { model.goBack() }
-            barButton("chevron.right", enabled: model.canForward) { model.goForward() }
-            Spacer()
-            barButton("house", enabled: true) { model.open() }
-            Spacer()
-            barButton("arrow.up.to.line", enabled: true) { model.scrollToTop() }
-            Spacer()
-            barButton("gearshape", enabled: true) { model.openSettings() }
-            Spacer()
-            barButton("arrow.clockwise", enabled: true) { model.reload() }
+            barButton("chevron.left", enabled: model.canBack, width: 38) { model.goBack() }
+            barButton("chevron.right", enabled: model.canForward, width: 38) { model.goForward() }
+            Spacer(minLength: 2)
+            barButton("house", enabled: true, width: 38) { model.open() }
+            cloud115Button
+            barButton("arrow.up.to.line", enabled: true, width: 38) { model.scrollToTop() }
+            barButton("gearshape", enabled: true, width: 38) { model.openSettings() }
+            Spacer(minLength: 2)
+            barButton("arrow.clockwise", enabled: true, width: 38) { model.reload() }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 4)
         .frame(height: 48)
         .background(.regularMaterial)
         .overlay(Rectangle().frame(height: 0.5).foregroundColor(Color.black.opacity(0.08)), alignment: .top)
     }
 
-    private func barButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private var cloud115Button: some View {
+        Button { model.openCloud115Sheet() } label: {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: "arrow.down.circle")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundColor(.blue)
+                    .frame(width: 50, height: 40)
+                if !model.detected115Links.isEmpty {
+                    Text(model.detected115Links.count > 99 ? "99+" : "\(model.detected115Links.count)")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: 16, minHeight: 15)
+                        .background(Color.red)
+                        .clipShape(Capsule())
+                        .offset(x: 4, y: -2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("115 云下载，当前识别 \(model.detected115Links.count) 个链接")
+    }
+
+    private func barButton(_ symbol: String, enabled: Bool, width: CGFloat = 44, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .regular))
-                .frame(width: 44, height: 40)
+                .frame(width: width, height: 40)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

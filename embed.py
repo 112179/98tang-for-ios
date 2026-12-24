@@ -5,7 +5,7 @@ R=Path(__file__).resolve().parent
 W=R/'web'
 css='\n\n'.join([(W/'style.css').read_text(),(W/'enhancer.css').read_text()])
 boot=(W/'inject.js').read_text().replace('__CSS__',css.replace('\\','\\\\').replace('`','\\`').replace('${','\\${'))
-parts=[boot,W/'gm-shim.js',W/'settings.js',W/'enhancer.js']
+parts=[boot,W/'gm-shim.js',W/'settings.js',W/'cloud115.js',W/'enhancer.js']
 payload=base64.b64encode('\n\n'.join(p if isinstance(p,str) else p.read_text() for p in parts).encode()).decode()
 s='''import Foundation
 
