@@ -43,6 +43,10 @@ final class BrowserModel: NSObject, ObservableObject {
         wv.load(URLRequest(url: target, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
     }
 
+    func refreshDiag() {
+        webView?.evaluateJavaScript("window.__shtReport ? (window.__shtReport(), 'ok') : 'no'") { _, _ in }
+    }
+
     func openSettings() {
         webView?.evaluateJavaScript("window.SHTSettings ? SHTSettings.open() : 'unavailable'") { [weak self] result, _ in
             if result as? String == "unavailable" {

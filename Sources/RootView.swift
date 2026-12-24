@@ -23,6 +23,7 @@ struct RootView: View {
         .sheet(isPresented: $model.showDiag) {
             DiagView(items: model.diag, url: model.webView?.url?.absoluteString ?? "")
                 .presentationDetents([.medium])
+                .onAppear { model.refreshDiag() }
         }
         .sheet(item: $model.cloud115Sheet) { req in
             CloudDownload115View(initialLinks: req.links, onClose: { model.cloud115Sheet = nil })

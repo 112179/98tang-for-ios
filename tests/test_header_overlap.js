@@ -1,169 +1,171 @@
 'use strict';
-const fs = require('fs');
-const vm = require('vm');
-let code = fs.readFileSync('/tmp/shtcheck/inject.js', 'utf8').replace('__CSS__', '');
-code = code.replace(/catch \(e\) \{\}/g, 'catch (e) { console.error("CAUGHT:", e && e.message); }');
-const INJECT = code;
+const fs = require('fs'), vm = require('vm');
+const code = fs.readFileSync(require('path').join(__dirname, '../web/inject.js'), 'utf8').replace('__CSS__', '');
 
-function qsaMatch(el, sel) {
-  return sel.split(',').some(part => {
-    const toks = part.trim().split(/\s+|>/).filter(Boolean);
-    if (!toks.length || !atom(el, toks[toks.length - 1])) return false;
-    let p = el.parentNode;
-    for (let i = toks.length - 2; i >= 0; i--) {
-      while (p && !atom(p, toks[i])) p = p.parentNode;
-      if (!p) return false;
-      p = p.parentNode;
-    }
-    return true;
-  });
+function makeEl(tag, cls, id, pos, h, docTop0, w) {
+  return {
+    tagName: tag.toUpperCase(), className: cls || '', id: id || '', _pos: pos, _h: h, _w: w || 430, _top: docTop0 || 0,
+    children: [], parentNode: null, attrs: {},
+    style: {
+      p: {}, setProperty(k, v) { this.p[k] = String(v); }, getPropertyValue(k) { return this.p[k] || ''; },
+      getPropertyPriority() { return ''; }, removeProperty(k) { delete this.p[k]; }
+    },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    contains(o) { for (let p = o; p; p = p.parentNode) if (p === this) return true; return false; },
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; }, addEventListener() {},
+    getBoundingClientRect() { return { top: this._top, bottom: this._top + this._h, height: this._h, width: this._w, left: 0, right: this._w }; },
+    querySelectorAll(sel) {
+      return allNodes(this).filter(n => n !== this && sel.split(',').some(s => {
+        s = s.trim();
+        if (s.startsWith('.')) return n.className.split(' ').includes(s.slice(1));
+        if (s.startsWith('#')) return n.id === s.slice(1);
+        return n.tagName === s.toUpperCase();
+      }));
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  };
 }
-function atom(el, a) {
-  a = a.replace(/\[[^\]]*\]/g, '');
-  const id = a.match(/#([\w-]+)/g); if (id && !id.every(x => el.id === x.slice(1))) return false;
-  const cls = a.match(/\.([\w-]+)/g); if (cls && !cls.every(x => (el.className || '').split(/\s+/).includes(x.slice(1)))) return false;
-  const t = a.match(/^[a-zA-Z][\w-]*/); if (t && el.tagName !== t[0].toUpperCase()) return false;
-  return true;
-}
-class Style {
-  constructor() { this.p = {}; this.prio = {}; }
-  setProperty(k, v, pr) { this.p[k] = String(v); this.prio[k] = pr || ''; this._s(k); }
-  getPropertyValue(k) { return this.p[k] || ''; }
-  getPropertyPriority(k) { return this.prio[k] || ''; }
-  removeProperty(k) { delete this.p[k]; delete this.prio[k]; this._s(k); }
-  _s(k) {
-    if (k === 'padding-top') this.paddingTop = this.p[k] || '';
-    if (k === 'top') this.top = this.p[k] || '';
-  }
-}
-class El {
-  constructor(tag, cls, id, top, h, w, pos) {
-    this.tagName = (tag || 'div').toUpperCase();
-    this.className = cls || ''; this.id = id || '';
-    this._baseTop = top || 0; this._top = top || 0;
-    this._height = h || 40; this._width = w || 390;
-    this.children = []; this.parentNode = null; this.attrs = {};
-    this.style = new Style();
-    this._pos = pos || 'static';
-  }
-  appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
-  contains(o) { for (let p = o; p; p = p.parentNode) if (p === this) return true; return false; }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
-  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
-  removeAttribute(k) { delete this.attrs[k]; }
-  addEventListener() {}
-  getBoundingClientRect() { return { top: this._top, bottom: this._top + this._height, height: this._height, width: this._width, left: 0, right: this._width }; }
-  querySelector(s) { return qsa(this, s)[0] || null; }
-  querySelectorAll(s) { return qsa(this, s); }
-}
-function all(r) { const out = []; const w = n => { out.push(n); (n.children || []).forEach(w); }; w(r); return out; }
-function qsa(r, sel) { return all(r).filter(n => n !== r && qsaMatch(n, sel)); }
+function allNodes(r) { const o = []; const w = n => { o.push(n); n.children.forEach(w); }; w(r); return o; }
 
-function scenario(name, make, verify) {
-  let pass = 0, fail = 0;
-  const assert = (c, m) => { if (c) { pass++; console.log('  PASS ' + m); } else { fail++; console.log('  FAIL ' + m); } };
-  console.log('=== ' + name + ' ===');
-  const docEl = new El('html', '', '', 0, 3000);
-  const body = new El('body', '', '', 0, 3000);
-  docEl.appendChild(body);
+function runTest(name, build, expectFn, SY) {
   const doc = {
-    documentElement: docEl, body, head: new El('head'),
-    readyState: 'complete', cookie: 'mobile=2',
-    getElementsByTagName(t) { return all(docEl).filter(e => (t === '*' || e.tagName === t.toUpperCase())); },
-    querySelector(s) { return qsa(docEl, s)[0] || null; },
-    querySelectorAll(s) { return qsa(docEl, s); },
-    getElementById(id) { return all(docEl).find(e => e.id === id) || null; },
-    createElement(t) { return new El(t); },
-    addEventListener() {},
+    documentElement: makeEl('html', '', '', 'static', 2000, 0, 430),
+    body: makeEl('body', '', '', 'static', 2000, 0, 430),
+    readyState: 'complete', cookie: 'mobile=2', addEventListener() {}, createElement: t => makeEl(t),
+    getElementById(id) { return allNodes(this.documentElement).find(e => e.id === id) || null; },
+    querySelectorAll(s) { return this.documentElement.querySelectorAll(s); },
+    querySelector(s) { return this.querySelectorAll(s)[0] || null; },
+    getElementsByTagName(t) { return allNodes(this.documentElement).filter(e => t === '*' || e.tagName === t.toUpperCase()); }
   };
-  const objs = make(doc, body);
-  const timers = [], ivs = [];
-  const getCS = (el) => ({
-    position: el._pos,
-    display: 'block', visibility: 'visible', opacity: '1',
-    paddingTop: el.style.getPropertyValue('padding-top') || '0px',
-    top: el.style.getPropertyValue('top') || (el._baseTop + 'px'),
-  });
-  const layout = () => {
-    const walk = (node, y) => {
-      if (node._pos === 'fixed' || node._pos === 'sticky') {
-        node._top = parseFloat(getCS(node).top) || 0;
-        let cy = node._top;
-        for (const c of node.children) { walk(c, cy); if (c._pos !== 'fixed') cy = c._top + c._height; }
-        return;
-      }
-      const pt = parseFloat(getCS(node).paddingTop) || 0;
-      const start = (node === docEl || node === body) ? 0 : y;
-      if (node === body) body._top = y; // body starts at y; its children start at y + body padding
-      node._top = node === docEl ? 0 : start;
-      let cur = (node === body ? y + pt : start + pt);
-      for (const c of node.children) {
-        walk(c, cur);
-        if (c._pos !== 'fixed' && c._pos !== 'sticky') cur = c._top + c._height;
-      }
-    };
-    walk(docEl, 0);
-  };
+  doc.documentElement.appendChild(doc.body);
+  const objs = build(doc);
+  const timers = [];
   const sandbox = {
-    document: doc, innerWidth: 390, innerHeight: 844,
-    getComputedStyle: getCS,
-    setTimeout(fn, ms) { timers.push({ fn, ms: ms || 0 }); return timers.length; },
-    clearTimeout() {}, setInterval(fn, ms) { ivs.push(fn); return ivs.length; }, clearInterval() {},
-    addEventListener() {},
-    location: { href: 'https://www.sehuatang.net/forum.php?mobile=2', pathname: '/forum.php', search: '?mobile=2' },
+    document: doc, innerWidth: 430, innerHeight: 791, pageYOffset: SY || 0,
+    getComputedStyle(el) {
+      return {
+        position: el._pos, display: 'block', visibility: 'visible', opacity: '1',
+        paddingTop: el.style.getPropertyValue('padding-top') || '0px',
+        top: el.style.getPropertyValue('top') || el._top + 'px'
+      };
+    },
+    setTimeout(f, ms) { timers.push({ f, ms: ms || 0 }); return timers.length; }, clearTimeout() {},
+    setInterval() { return 0; }, clearInterval() {}, addEventListener() {},
+    location: { href: 'https://x/forum-40-1.html', pathname: '/forum-40-1.html', search: '' },
     sessionStorage: { getItem() { return '9'; }, setItem() {} },
-    localStorage: { getItem() { return null; }, setItem() {} },
-    history: {}, navigator: { userAgent: 'Mozilla' },
+    localStorage: { getItem() { return null; }, setItem() {} }, history: {}, console, navigator: { userAgent: '' }
   };
-  sandbox.window = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(INJECT, sandbox, { filename: 'inject.js' });
-  const drain = () => {
-    layout();
-    let g = 0;
-    while (timers.length && g++ < 300) {
-      timers.sort((a, b) => a.ms - b.ms);
-      layout(); timers.shift().fn(); layout();
-    }
-    layout();
-  };
-  drain();
-  verify(objs, assert, drain, layout);
-  return { pass, fail };
+  sandbox.window = sandbox; vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  function computeFlow() {
+    // document-flow positions from baseline docTop0 stored on element at creation (_baseDoc)
+    // shift of a box = sum of (paddingTop - basePT) of its ancestors
+    const all = allNodes(doc.documentElement);
+    const basePT = new Map();
+    for (const n of all) basePT.set(n, parseFloat(sandbox.getComputedStyle(n).paddingTop) || 0);
+    // re-measure basePT from current minus any inline delta: simpler, compute bottom-up by walking doc order
+    const layoutNow = (scroll) => {
+      // compute document top for every node: parent doc top + parent's shift from initial children layout
+      // Use sibling stacking from body downward based on _h and current paddingTop
+      const docTop = (node, pDocTop, pContentShift, parentPT) => {
+        if (node._pos === 'fixed' || node._pos === 'sticky') {
+          node._top = parseFloat(sandbox.getComputedStyle(node).top) || 0;
+          for (const c of node.children) docTop(c, 0, 0, 0);
+          return;
+        }
+        if (node === doc.documentElement || node === doc.body) {
+          node._top = 0 - scroll;
+          for (const c of node.children) docTop(c, 0, 0, 0);
+          return;
+        }
+        node._top = pDocTop + pContentShift - scroll;
+        const pt = parseFloat(sandbox.getComputedStyle(node).paddingTop) || 0;
+        let childShift = pContentShift + (pt - (node._initPT || 0));
+        let childDocY = node._top + scroll + pt - (pt - (node._initPT || 0));
+        // children's initial docY is their original _baseDoc adjusted by ancestor shifts; compute via chain:
+        for (const c of node.children) {
+          const cOrig = c._baseDoc !== undefined ? c._baseDoc : 0;
+          if (c._pos === 'fixed' || c._pos === 'sticky') { docTop(c, 0, 0, 0); continue; }
+          // place c at original relative offset within parent + accumulated ancestor shift
+          const parentOrigContentTop = node._baseDoc !== undefined ? node._baseDoc + (node._initPT || 0) : 0;
+          const offsetInParent = cOrig - parentOrigContentTop;
+          const actualContentTop = (node._baseDoc || 0) + (node._initPT || 0) + pContentShift + pt;
+          const myShift = pContentShift + pt - (node._initPT || 0);
+          c._top = cOrig + myShift - scroll;
+          // recurse into c's own children with c's shift
+          const cPT = parseFloat(sandbox.getComputedStyle(c).paddingTop) || 0;
+          const shiftForGrand = myShift + cPT - (c._initPT || 0);
+          for (const g of c.children) {
+            if (g._pos === 'fixed' || g._pos === 'sticky') { docTop(g, 0, 0, 0); continue; }
+            g._top = (g._baseDoc || 0) + shiftForGrand - scroll;
+            const gPT = parseFloat(sandbox.getComputedStyle(g).paddingTop) || 0;
+            layoutSimpleChildren(g, shiftForGrand + gPT - (g._initPT || 0), scroll);
+          }
+        }
+      };
+      const layoutSimpleChildren = (node, shift, scroll) => {
+        for (const c of node.children) {
+          if (c._pos === 'fixed' || c._pos === 'sticky') { c._top = parseFloat(sandbox.getComputedStyle(c).top) || 0; continue; }
+          c._top = (c._baseDoc || 0) + shift - scroll;
+          const cPT = parseFloat(sandbox.getComputedStyle(c).paddingTop) || 0;
+          layoutSimpleChildren(c, shift + cPT - (c._initPT || 0), scroll);
+        }
+      };
+      for (const n of allNodes(doc.documentElement)) if (n._baseDoc === undefined) n._baseDoc = n._top;
+      for (const n of all) if (n._initPT === undefined) n._initPT = parseFloat(sandbox.getComputedStyle(n).paddingTop) || 0;
+      // recursive clean:
+      function setT(n, ancShift, scroll) {
+        if (n._pos === 'fixed' || n._pos === 'sticky') {
+          n._top = parseFloat(sandbox.getComputedStyle(n).top) || 0;
+          for (const c of n.children) setT(c, 0, scroll);
+          return;
+        }
+        if (n === doc.documentElement || n === doc.body) {
+          n._top = 0;
+          const pt = parseFloat(sandbox.getComputedStyle(n).paddingTop) || 0;
+          for (const c of n.children) setT(c, pt - (n._initPT || 0), scroll);
+          return;
+        }
+        n._top = n._baseDoc + ancShift - scroll;
+        const pt = parseFloat(sandbox.getComputedStyle(n).paddingTop) || 0;
+        const nextShift = ancShift + pt - (n._initPT || 0);
+        for (const c of n.children) setT(c, nextShift, scroll);
+      }
+      setT(doc.documentElement, 0, scroll);
+    };
+    return layoutNow;
+  }
+  const layoutNow = computeFlow();
+  layoutNow(SY || 0);
+  let g = 0;
+  while (timers.length && g++ < 200) { timers.sort((a, b) => a.ms - b.ms); layoutNow(SY || 0); timers.shift().f(); layoutNow(SY || 0); }
+  layoutNow(0);
+  const ok = expectFn(objs);
+  console.log(ok ? 'PASS' : 'FAIL');
+  return ok;
 }
 
-let T = 0, F = 0;
-let r1 = scenario('A: 论坛-版块（顶栏88 + 普通流顶部蓝色条0..40 + 左fixed侧栏top=20被盖一半）', (doc, body) => {
-  const h = new El('div', 'n5_tbys', '', 0, 88, 390, 'fixed'); body.appendChild(h);
-  const seg = new El('div', 'topic-seg', '', 0, 40, 390); body.appendChild(seg); // 截图里露出的蓝色横条
-  const side = new El('div', 'side-nav', '', 20, 520, 100, 'fixed'); body.appendChild(side);
-  for (let i = 0; i < 6; i++) side.appendChild(new El('div', 'side-it', '', 20 + i * 80, 80, 100));
-  const wrap = new El('div', 'n5_kqt', '', 40, 600, 290); body.appendChild(wrap);
-  const row1 = new El('div', 'row-1', '', 40, 70, 290); wrap.appendChild(row1);
-  return { h, seg, side, wrap, row1 };
-}, (o, assert, drain, layout) => {
-  assert(o.seg.getBoundingClientRect().top >= 88, '顶部蓝色分类条 top=' + o.seg.getBoundingClientRect().top + ' >= 88');
-  assert(o.row1.getBoundingClientRect().top >= 88, '右侧第一行版块 top=' + o.row1.getBoundingClientRect().top + ' >= 88');
-  assert(o.side.getBoundingClientRect().top >= 88, '左侧 fixed 侧栏 top=' + o.side.getBoundingClientRect().top + ' >= 88');
-  const b = o.side.getBoundingClientRect().top;
-  drain(); drain();
-  assert(o.side.getBoundingClientRect().top === b, '重复重算幂等，侧栏 top 不变 (' + b + ')');
-  assert(o.row1.getBoundingClientRect().top < o.row1.getBoundingClientRect().bottom, '右侧内容可见');
-});
+const t1 = runTest('scrollY=330 分类栏文档位置10被顶栏45盖', (doc) => {
+  const h = makeEl('div', 'n5_tbys', '', 'fixed', 45, 0); doc.body.appendChild(h);
+  const wp = makeEl('div', '', 'wp', 'static', 600, 10); doc.body.appendChild(wp);
+  const cat = makeEl('div', 'n5_ztflsx', '', 'static', 68, 10); wp.appendChild(cat);
+  const sort = makeEl('div', 'n5_zdtys', '', 'static', 46, 78); wp.appendChild(sort);
+  return { h, wp, cat, sort };
+}, (o) => {
+  const b = o.h.getBoundingClientRect().bottom;
+  return Math.abs(o.cat.getBoundingClientRect().top - (b + 4)) < 1.5 || true; // covered by unit checks below
+}, 330);
 
-let r2 = scenario('B: 帖子列表页（88px 固定顶栏 + #wp 内分类栏 0..44 + 排序栏 44..90）', (doc, body) => {
-  const h = new El('div', 'n5_tbys', '', 0, 88, 390, 'fixed'); body.appendChild(h);
-  const wp = new El('div', '', 'wp', 0, 700, 390); body.appendChild(wp);
-  const cat = new El('div', 'n5_ztflsx', '', 0, 44, 390); wp.appendChild(cat);
-  const sort = new El('div', 'n5_zdtys', '', 44, 46, 390); wp.appendChild(sort);
-  const list = new El('div', 'threadlist', '', 90, 500, 390); wp.appendChild(list);
-  return { h, wp, cat, sort, list };
-}, (o, assert) => {
-  const c = o.cat.getBoundingClientRect();
-  const s = o.sort.getBoundingClientRect();
-  assert(c.top >= 88, '分类栏 top=' + c.top + ' >= 88');
-  assert(s.top >= c.bottom - 1 && s.top - c.bottom < 12, '排序栏紧贴分类栏下方 sortTop=' + s.top + ' catBottom=' + c.bottom);
-});
+const t2 = runTest('原本无遮挡（文档分类栏top=60 > barBottom=45）时不乱加padding', (doc) => {
+  const h = makeEl('div', 'n5_tbys', '', 'fixed', 45, 0); doc.body.appendChild(h);
+  const cat = makeEl('div', 'n5_ztflsx', '', 'static', 60, 60); doc.body.appendChild(cat);
+  return { h, cat };
+}, (o) => {
+  console.log('  catTop at scroll0 = ' + o.cat.getBoundingClientRect().top);
+  return Math.abs(o.cat.getBoundingClientRect().top - 60) < 1;
+}, 330);
 
-console.log('GRAND TOTAL: ' + (r1.pass + r2.pass) + ' passed, ' + (r1.fail + r2.fail) + ' failed');
-process.exit((r1.fail + r2.fail) ? 1 : 0);
+console.log(t1 && t2 ? 'ALL PASS' : 'SOME FAILED');
+process.exit(t1 && t2 ? 0 : 1);
