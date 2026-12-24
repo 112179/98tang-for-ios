@@ -1,5 +1,6 @@
 from pathlib import Path
-p=Path('./98-enhancer.user.js')
+R = Path(__file__).resolve().parent
+p = R / '98-enhancer.user.js'
 s=p.read_text()
 s=s.replace("const commonJsReady = await isCommonJsLoaded();", "const commonJsReady = await isCommonJsLoaded(1200);")
 s=s.replace("if (mainConfig.initFavorRecords) {\n            await safe(", "if (mainConfig.initFavorRecords && myUserId > 0) {\n            await safe(")
@@ -141,5 +142,5 @@ s=s.replace("const renderConfigForm = () => {", "const renderConfigForm = () => 
 s=s.replace("userTagIcon.addEventListener('click', function() {", "userTagIcon.addEventListener('click', async function() {")
 s=s.replace("usersConfigCacheAccess.update(data => {\n                                        delete data[userId];", "await usersConfigCacheAccess.update(data => {\n                                        delete data[userId];")
 s=s.replace("return data;\n                                    });\n                                }\n                            });", "return data;\n                                    });\n                                    configPanel.classList.remove('ese-config-saving');\n                                }\n                            });")
-Path('./web/enhancer.js').write_text(s)
+(R / 'web' / 'enhancer.js').write_text(s)
 print('增强脚本适配完成',len(s),'字符')

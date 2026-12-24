@@ -1,15 +1,18 @@
 name: Publish prebuilt IPA to Release
 
-# 只负责发布已在 VPS 用 xtool 构建并后处理好的未签名 IPA（放到 your-ipa-mirror.example.com）。
-# 推 tag v* 自动触发；也可手动 workflow_dispatch 指定 tag。
+# 可选：发布预先打包好的未签名 IPA 到 Release。
+# 通过手动 Run workflow 传入 tag 与 mirror_base_url，或在仓库 Settings → Secrets and variables → Actions
+# 中配置变量 RELEASE_ASSET_MIRROR；不再默认绑定任何固定私有域名。
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.3)'
+        description: 'Release tag (e.g. v2.8)'
         required: true
+      mirror_base_url:
+        description: 'Optional prebuilt IPA mirror base URL (only for manually hosted prebuilt packages)'
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -33,7 +36,17 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
           fi
           VER="${TAG#v}"
-          BASE="https://your-ipa-mirror.example.com"
+          # 默认从本仓库同版本 tag 已上传的 Release 资产读取；若配置了 mirror_base_url 则从该中转下载。
+          # 纯 GitHub 构建发布场景请使用手动 Run workflow 或本仓库自带 build.yml。
+          if [ -n "${{ github.event.inputs.mirror_base_url }}" ]; then
+            BASE="${{ github.event.inputs.mirror_base_url }}"
+          else
+            BASE="${{ vars.RELEASE_ASSET_MIRROR }}"
+          fi
+          if [ -z "$BASE" ]; then
+            echo "::error::请配置仓库变量 RELEASE_ASSET_MIRROR，或在手动触发时填写 mirror_base_url。"
+            exit 1
+          fi
           NAME="Tang98-${VER}-unsigned.ipa"
           WORK="/tmp/release-${TAG}"
           mkdir -p "$WORK"

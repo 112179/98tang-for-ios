@@ -73,26 +73,23 @@
 
 ## 自己构建
 
-纯 GitHub Actions 云编译，不需要 Mac：
+### 方式一：XcodeGen + Xcode（推荐）
+```bash
+brew install xcodegen
+xcodegen generate
+open Tang98.xcodeproj
+```
+用你自己的开发者账号签名即可安装到 iPhone。
 
-1. Fork 本仓库
-2. Actions → **Build unsigned IPA** → Run workflow
-3. 约 4 分钟，在 artifact 里下载 `98tang-unsigned.ipa`
-
-工程用 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 描述（`project.yml`），改配置不用碰 `.xcodeproj`。
+### 方式二：GitHub Actions 云编译（无需 Mac）
+仓库内置 `.github/workflows/build.yml`（`Build unsigned IPA`）：
+- 在仓库 **Actions** 页面选择该工作流并 **Run workflow**（`workflow_dispatch` 手动触发），约 4 分钟后在运行结果里下载 artifact。
+- 公开仓库可免费使用 GitHub Actions。
 
 ### 目录结构
-
-```
-Sources/
-  App.swift          应用入口 + BrowserModel（标题/进度/前进后退状态/诊断）
-  BrowserView.swift  WKWebView 封装：注入、KVO、导航代理、弹窗代理
-  RootView.swift     底栏、进度条、错误卡片、诊断面板
-  Injected.swift     由 web/ 生成的 base64 常量（编译期注入，不依赖资源文件）
-web/
-  style.css          界面皮肤
-  inject.js          模板纠正、快捷按钮、屏蔽用户、诊断回执
-```
+- `Sources/`：原生容器（`App.swift` / `BrowserView.swift` / `RootView.swift`）、115 云下载（`Cloud115/`）、账号密码管理（`Accounts/`）、布局自定义（`Settings/`）、编译期注入脚本（`Injected.swift`）。
+- `web/`：界面皮肤、增强脚本、115 链接识别、账号自动填入；修改 `web/` 后运行 `python3 embed.py` 重新生成 `Sources/Injected.swift`。
+- `Package.swift` + `xtool.yml` + `Support/Info-xtool.plist`：支持在 Linux 上用 [xtool](https://xtool.sh) 交叉编译 IPA（`xtool dev build -c release --ipa`）。
 
 修改 `web/` 下的文件后，需要重新生成 `Sources/Injected.swift`（把 CSS 内联进 JS 再 base64）。
 
@@ -116,7 +113,7 @@ web/
 xtool dev build -c release --ipa
 bash ~/bin/tang98-xtool-ipa.sh xtool/Tang98.ipa 2.3 Support/Assets.xcassets/AppIcon.appiconset/icon-1024.png /tmp
 ```
-推送 tag `v2.3` 会触发 `publish-release.yml`，把已在 your-ipa-mirror.example.com 上就位的 IPA 校验 sha256 后发布到 GitHub Release。
+如需把已经构建好的 IPA 发布到 GitHub Release，可手动运行 `publish-release.yml`（填入 tag 与文件中转 URL），或直接用 GitHub Releases 网页上传 IPA。
 
 ## 已知限制
 
