@@ -28,6 +28,9 @@ struct RootView: View {
         .sheet(item: $model.cloud115Sheet) { req in
             CloudDownload115View(initialLinks: req.links, onClose: { model.cloud115Sheet = nil })
         }
+        .sheet(isPresented: $model.showAccountManager) {
+            AccountManagerView(store: model.accountStore, webView: model.webView, onClose: { model.showAccountManager = false })
+        }
     }
 
     // MARK: 底部

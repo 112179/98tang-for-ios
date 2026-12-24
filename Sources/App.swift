@@ -29,6 +29,8 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var detected115Links: [String] = []
     /// 用于 RootView 弹出的 115 云下载 sheet（item 驱动，避免连点状态错乱）
     @Published var cloud115Sheet: Cloud115SheetRequest? = nil
+    @Published var showAccountManager = false
+    let accountStore = ForumAccountStore.shared
 
     weak var webView: WKWebView?
 
@@ -47,11 +49,80 @@ final class BrowserModel: NSObject, ObservableObject {
         webView?.evaluateJavaScript("window.__shtReport ? (window.__shtReport(), 'ok') : 'no'") { _, _ in }
     }
 
-    func openSettings() {
+    func openSettingsMenu() {
+        presentAlertSheet(title: "更多功能", message: nil, actions: [
+            ("账号密码管理", { [weak self] in self?.showAccountManager = true }),
+            ("网页强化设置", { [weak self] in self?.openWebSettings() })
+        ])
+    }
+
+    func openWebSettings() {
         webView?.evaluateJavaScript("window.SHTSettings ? SHTSettings.open() : 'unavailable'") { [weak self] result, _ in
             if result as? String == "unavailable" {
                 self?.open(URL(string: "https://www.sehuatang.net/home.php?mod=spacecp&ac=enhancer&mobile=2")!)
             }
+        }
+    }
+
+    func openSettings() {
+        // 保留旧接口兼容，统一走菜单
+        openSettingsMenu()
+    }
+
+    private func presentAlertSheet(title: String, message: String?, actions: [(String, () -> Void)]) {
+        guard let root = Self.keyWindowRoot() else { return }
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .actionSheet)
+        for (label, handler) in actions {
+            alert.addAction(UIAlertAction(title: label, style: .default) { _ in handler() })
+        }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        var vc = root
+        while let next = vc.presentedViewController { vc = next }
+        vc.present(alert, animated: true)
+    }
+
+    static func keyWindowRoot() -> UIViewController? {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return nil }
+        return scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+    }
+
+    /// 网页提交登录表单后回调：未保存或密码变化时询问是否保存到 Keychain
+    func handleAccountBridge(body: [String: Any]) {
+        let type = body["type"] as? String ?? ""
+        switch type {
+        case "loginSubmit":
+            let u = (body["username"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let p = body["password"] as? String ?? ""
+            guard !u.isEmpty, !p.isEmpty else { return }
+            if let existing = accountStore.accounts.first(where: { $0.username == u }), existing.password == p {
+                if let first = accountStore.accounts.first, first.id != existing.id {
+                    accountStore.markUsed(id: existing.id)
+                }
+                return
+            }
+            guard let root = Self.keyWindowRoot() else { return }
+            let isUpdate = accountStore.accounts.contains(where: { $0.username == u })
+            let alert = UIAlertController(
+                title: isUpdate ? "更新已保存的密码？" : "保存账号密码？",
+                message: "账号：\(u)\n密码将加密保存在本机系统钥匙串中，方便下次自动填入。",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "不保存", style: .cancel))
+            alert.addAction(UIAlertAction(title: isUpdate ? "更新保存" : "保存", style: .default) { [weak self] _ in
+                self?.accountStore.upsert(username: u, password: p)
+            })
+            var vc = root
+            while let next = vc.presentedViewController { vc = next }
+            vc.present(alert, animated: true)
+        case "loginPageReady":
+            guard let acc = accountStore.preferredAutoFillAccount else { return }
+            let js = AccountManagerView.makeJSString(username: acc.username, password: acc.password)
+            let script = "window.__shtTryAutoFill && window.__shtTryAutoFill(\(js.u), \(js.p))"
+            webView?.evaluateJavaScript(script, completionHandler: nil)
+        case "openAccounts":
+            showAccountManager = true
+        default:
+            break
         }
     }
 

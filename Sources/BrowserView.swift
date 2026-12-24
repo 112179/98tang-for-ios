@@ -22,6 +22,7 @@ struct BrowserWebView: UIViewRepresentable {
                                        forMainFrameOnly: false))
         ucc.add(context.coordinator, name: "sht")
         ucc.add(context.coordinator, name: "cloud115")
+        ucc.add(context.coordinator, name: "accountBridge")
         cfg.userContentController = ucc
 
         let wv = WKWebView(frame: .zero, configuration: cfg)
@@ -122,6 +123,11 @@ struct BrowserWebView: UIViewRepresentable {
                     default:
                         break
                     }
+                }
+            }
+            if message.name == "accountBridge", let body = message.body as? [String: Any] {
+                DispatchQueue.main.async {
+                    self.model.handleAccountBridge(body: body)
                 }
             }
         }
