@@ -303,5 +303,43 @@
     }
   };
 
+  
+  /* 网页内 ⚡ 快捷菜单入口：inject.js 每次新建 #__qa 时补一个「115下载」按钮 */
+  function injectQuickEntry() {
+    try {
+      var wrap = document.getElementById('__qa');
+      if (!wrap) return;
+      var list = wrap.querySelector('.qa-list');
+      if (!list || wrap.getAttribute('data-c115') === '1') return;
+      wrap.setAttribute('data-c115', '1');
+      var item = document.createElement('div');
+      item.className = 'qa-item c115-item';
+      item.innerHTML = '<i>☁️</i><span>115下载</span>';
+      item.addEventListener('click', function (e) {
+        e.stopPropagation();
+        e.preventDefault();
+        wrap.classList.remove('open');
+        openPanelSafe();
+      }, true);
+      list.appendChild(item);
+    } catch (e) {}
+  }
+  function openPanelSafe() {
+    if (window.SHTCloud115) window.SHTCloud115.openPanel();
+  }
+  function scheduleQuickEntry() {
+    injectQuickEntry();
+    setTimeout(injectQuickEntry, 800);
+    setTimeout(injectQuickEntry, 2000);
+  }
+  try { document.addEventListener('DOMContentLoaded', scheduleQuickEntry); } catch (e) {}
+  try {
+    var qObs = new MutationObserver(function () { injectQuickEntry(); });
+    var qBoot = function () { if (document.body) qObs.observe(document.body, { childList: true }); };
+    if (document.body) qBoot(); else document.addEventListener('DOMContentLoaded', qBoot);
+    setTimeout(function () { try { qObs.disconnect(); } catch (e) {} }, 30000);
+  } catch (e) {}
+  scheduleQuickEntry();
+
   start();
 })();
