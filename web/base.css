@@ -4,7 +4,7 @@
   #__qa {
     position: fixed !important;
     right: 14px !important;
-    bottom: calc(126px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(196px + env(safe-area-inset-bottom, 0px)) !important;
     z-index: 2147481800 !important;
     display: flex !important;
     flex-direction: column !important;
@@ -61,7 +61,7 @@
   #__toast {
     position: fixed !important;
     left: 50% !important;
-    bottom: calc(196px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(262px + env(safe-area-inset-bottom, 0px)) !important;
     transform: translateX(-50%) !important;
     z-index: 2147483600 !important;
     max-width: 82vw !important;
