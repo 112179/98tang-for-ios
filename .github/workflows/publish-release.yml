@@ -1,0 +1,62 @@
+name: Publish prebuilt IPA to Release
+
+# 只负责发布已在 VPS 用 xtool 构建并后处理好的未签名 IPA（放到 your-ipa-mirror.example.com）。
+# 推 tag v* 自动触发；也可手动 workflow_dispatch 指定 tag。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v2.3)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download xtool IPA, verify sha256 and publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VER="${TAG#v}"
+          BASE="https://your-ipa-mirror.example.com"
+          NAME="Tang98-${VER}-unsigned.ipa"
+          WORK="/tmp/release-${TAG}"
+          mkdir -p "$WORK"
+
+          curl -fL --retry 3 --connect-timeout 15 --max-time 180 -o "$WORK/$NAME" "$BASE/$NAME"
+          curl -fL --retry 3 --connect-timeout 15 --max-time 30 -o "$WORK/$NAME.sha256" "$BASE/$NAME.sha256"
+          EXPECTED="$(awk '{print $1}' "$WORK/$NAME.sha256")"
+          echo "${EXPECTED}  $WORK/$NAME" | sha256sum -c -
+
+          sha256sum "$WORK/$NAME" | awk '{print $1}' > "$WORK/$NAME.sha256.file"
+          mv "$WORK/$NAME.sha256.file" "$WORK/$NAME.sha256"
+          ls -lh "$WORK"
+
+          NOTES="$GITHUB_WORKSPACE/docs/releases/${TAG}.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$WORK/$NAME" "$WORK/$NAME.sha256" --clobber
+            if [ -f "$NOTES" ]; then
+              gh release edit "$TAG" --notes-file "$NOTES" --latest
+            fi
+          elif [ -f "$NOTES" ]; then
+            gh release create "$TAG" "$WORK/$NAME" "$WORK/$NAME.sha256" \
+              --title "98tang ${TAG}" --notes-file "$NOTES" --latest
+          else
+            gh release create "$TAG" "$WORK/$NAME" "$WORK/$NAME.sha256" \
+              --title "98tang ${TAG}" --generate-notes --latest
+          fi

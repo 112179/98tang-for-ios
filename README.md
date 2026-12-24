@@ -96,6 +96,28 @@ web/
 
 修改 `web/` 下的文件后，需要重新生成 `Sources/Injected.swift`（把 CSS 内联进 JS 再 base64）。
 
+
+## 115 云下载（v2.3 新增）
+
+直接把 115-pan-local 的云下载能力内置进 App（与网页浏览同屏联动）：
+
+- **自动识别链接**：注入脚本 `web/cloud115.js` 扫描当前页面的 `<a href>`、`data-*` 属性与正文文本，识别 magnet（40 位 hex / 32 位 base32）、ed2k、115 分享链接和常见视频/压缩包/.torrent 直链；自动解码 HTML 实体、按 btih/ed2k hash 去重，忽略图片和普通论坛链接。
+- **入口**：
+  - 底部工具栏新增蓝色下载按钮，右上角红色角标实时显示当前页面识别到的链接数。
+  - 网页内右下角 `⚡` 快捷菜单中也有「115 云下载」。
+- **面板功能**（`Sources/Cloud115/`）：
+  - 自动带入识别到的链接，可单条删除、手动添加、批量编辑或点右上角按钮从剪贴板粘贴。
+  - 未登录时直接面板内用 115 App 扫码登录（`alipaymini` 登录接口），Cookie 存于本机 Keychain（service `com.minis.98tang`），支持登出与失效自动重登。
+  - 保存位置自选：浏览 115 文件夹树、收藏常用文件夹、新建文件夹、一键回根目录；自动记住上次选择。
+  - 显示剩余云下载次数；提交前查重已有任务，顺序提交显示进度与取消，失败链接保留供重试。
+
+构建（xtool）：
+```bash
+xtool dev build -c release --ipa
+bash ~/bin/tang98-xtool-ipa.sh xtool/Tang98.ipa 2.3 Support/Assets.xcassets/AppIcon.appiconset/icon-1024.png /tmp
+```
+推送 tag `v2.3` 会触发 `publish-release.yml`，把已在 your-ipa-mirror.example.com 上就位的 IPA 校验 sha256 后发布到 GitHub Release。
+
 ## 已知限制
 
 - 站点有 Cloudflare 人机验证，首次进入可能需要等几秒或手动过验证
