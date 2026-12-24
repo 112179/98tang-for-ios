@@ -400,7 +400,7 @@ private struct CloudDownload115Content: View {
                 Text("登录 115 网盘后使用云下载")
                     .font(.title3.bold())
                     .padding(.top, 8)
-                Text("使用 115 App 扫码登录，登录态仅保存在本机 Keychain。")
+                Text("使用 115 App 扫码登录，登录态保存在本机 Keychain（与 115-pan-local 登录端独立，互不影响）。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
