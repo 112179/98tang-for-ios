@@ -333,12 +333,14 @@
     setTimeout(injectQuickEntry, 2000);
   }
   try { document.addEventListener('DOMContentLoaded', scheduleQuickEntry); } catch (e) {}
-  try {
-    var qObs = new MutationObserver(function () { injectQuickEntry(); });
-    var qBoot = function () { if (document.body) qObs.observe(document.body, { childList: true }); };
-    if (document.body) qBoot(); else document.addEventListener('DOMContentLoaded', qBoot);
-    setTimeout(function () { try { qObs.disconnect(); } catch (e) {} }, 30000);
-  } catch (e) {}
+  var qTimer = setInterval(function () {
+    injectQuickEntry();
+    if (!document.getElementById('__qa') || qTimerCount > 20) {
+      if (qTimerCount > 20) clearInterval(qTimer);
+    }
+    qTimerCount++;
+  }, 1000);
+  var qTimerCount = 0;
   scheduleQuickEntry();
 
   start();
