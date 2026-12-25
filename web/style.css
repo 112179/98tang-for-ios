@@ -287,3 +287,49 @@ html.sht-eyecare .n5_mktbmc, html.sht-eyecare .n5_mktbsj,
 html.sht-eyecare .n5_htnrxx, html.sht-eyecare .n5_htnrxx > div, html.sht-eyecare .n5_htnrxx a { color: #7a6a52 !important; }
 html.sht-eyecare .message blockquote { background: #efe3cb !important; border-left-color: #d8c7a6 !important; }
 html.sht-eyecare input, html.sht-eyecare textarea, html.sht-eyecare select { background: #fbf2df !important; color: #3a2f1e !important; border-color: rgba(90,70,40,.25) !important; }
+
+
+/* ===== 列表卡片底部信息：带文字标签的回复/点评/查看 + 发布时间 ===== */
+.n5_htnrxx {
+  flex-wrap: wrap !important;
+  gap: 6px 14px !important;
+  row-gap: 6px !important;
+}
+.n5_htnrxx > div {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  font-size: 12px !important;
+}
+.n5_htnrxx > div::before {
+  content: none !important;
+  background-image: none !important;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.n5_htnrxx .sht-meta-label {
+  color: #9aa0a8 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+}
+.sht-meta-time {
+  margin-left: auto !important;
+  color: #9aa0a8 !important;
+  font-size: 11px !important;
+  white-space: nowrap;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+}
+.sht-meta-time .sht-meta-author { color: #9aa0a8 !important; }
+.sht-meta-time .sht-meta-timetext { color: #9aa0a8 !important; }
+html.sht-dark .n5_htnrxx .sht-meta-label,
+html.sht-dark .sht-meta-time,
+html.sht-dark .sht-meta-time .sht-meta-author,
+html.sht-dark .sht-meta-time .sht-meta-timetext { color: #8a92a0 !important; }
+html.sht-eyecare .n5_htnrxx .sht-meta-label,
+html.sht-eyecare .sht-meta-time,
+html.sht-eyecare .sht-meta-time .sht-meta-author,
+html.sht-eyecare .sht-meta-time .sht-meta-timetext { color: #8a7a62 !important; }
