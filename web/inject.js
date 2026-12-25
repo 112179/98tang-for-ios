@@ -871,6 +871,8 @@
       var thumbs = document.querySelectorAll('.n5_htnrtp');
       for (var t = 0; t < thumbs.length; t++) {
         var box = thumbs[t];
+        // style1 是「文字摘要 + 右侧小缩略图」卡片，保留原布局，不参与横向图片轨道
+        if (box.classList.contains('style1') || box.querySelector('.ztyzjj h1, .ztyzjj p')) continue;
         var links = box.querySelectorAll('a');
         var imgLinks = [];
         for (var q = 0; q < links.length; q++) {

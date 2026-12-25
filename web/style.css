@@ -100,10 +100,12 @@
   }
 
   .n5_htnrtp { margin: 10px 0 0 !important; border: 0 !important; padding: 0 !important; }
-  .n5_htnrtp a { display: block !important; }
-  .n5_htnrtp img { width: 100% !important; max-height: 220px !important; object-fit: cover; border-radius: 10px !important; display: block; }
-  .n5_htnrtp .ztyzjj { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .n5_htnrtp .ztyzjj img { height: 100px !important; }
+  /* style1 是「文字摘要 + 右上小图」卡片，保留站点自己的 float 布局，不做大图改造 */
+  .n5_htnrtp:not(.style1) > a { display: block !important; }
+  .n5_htnrtp:not(.style1) img { width: 100% !important; max-height: 220px !important; object-fit: cover; border-radius: 10px !important; display: block; }
+  .n5_htnrtp:not(.style1) .ztyzjj { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .n5_htnrtp:not(.style1) .ztyzjj img { height: 100px !important; }
+  .n5_htnrtp.style1 img { border-radius: 6px; object-fit: cover; }
 
   .n5_htnrxx {
     display: flex !important; align-items: center; gap: 18px;
@@ -201,7 +203,7 @@ html.sht-hphoto .sht-hscroll img {
   border-radius: 10px !important;
   display: block !important;
 }
-html.sht-hphoto .n5_htnrtp .sht-thumb-track {
+html.sht-hphoto .n5_htnrtp:not(.style1) .sht-thumb-track {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
@@ -214,15 +216,15 @@ html.sht-hphoto .n5_htnrtp .sht-thumb-track {
   margin: 0 0 6px 0 !important;
   max-width: 100% !important;
 }
-html.sht-hphoto .n5_htnrtp .sht-thumb-track::-webkit-scrollbar { display: none !important; }
-html.sht-hphoto .n5_htnrtp .sht-thumb-track > a {
+html.sht-hphoto .n5_htnrtp:not(.style1) .sht-thumb-track::-webkit-scrollbar { display: none !important; }
+html.sht-hphoto .n5_htnrtp:not(.style1) .sht-thumb-track > a {
   flex: 0 0 62% !important;
   width: 62% !important;
   max-width: 62% !important;
   margin: 0 !important;
   display: block !important;
 }
-html.sht-hphoto .n5_htnrtp .sht-thumb-track img {
+html.sht-hphoto .n5_htnrtp:not(.style1) .sht-thumb-track img {
   width: 100% !important;
   height: 180px !important;
   max-height: 180px !important;
@@ -233,12 +235,13 @@ html.sht-hphoto .n5_htnrtp .sht-thumb-track img {
 }
 
 /* 关闭横向图片模式时，列表轨道恢复普通块级流 */
-html:not(.sht-hphoto) .n5_htnrtp .sht-thumb-track { display: block !important; }
-html:not(.sht-hphoto) .n5_htnrtp .sht-thumb-track > a { width: auto !important; max-width: 100% !important; }
-html:not(.sht-hphoto) .n5_htnrtp .sht-thumb-track img { height: auto !important; max-height: 220px !important; }
+html:not(.sht-hphoto) .n5_htnrtp:not(.style1) .sht-thumb-track { display: block !important; }
+html:not(.sht-hphoto) .n5_htnrtp:not(.style1) .sht-thumb-track > a { width: auto !important; max-width: 100% !important; }
+html:not(.sht-hphoto) .n5_htnrtp:not(.style1) .sht-thumb-track img { height: auto !important; max-height: 220px !important; }
 
 /* 列表缩略图：禁止灰底透明懒加载残留 */
 .n5_htnrtp img { opacity: 1 !important; visibility: visible !important; }
+.n5_htnrtp.style1 { overflow: visible !important; }
 
 
 /* ================= 夜间模式（html.sht-dark） ================= */
@@ -264,7 +267,7 @@ html.sht-dark .page, html.sht-dark .pg { background: transparent !important; }
 html.sht-dark .page a, html.sht-dark .pg a { background: #1b1d22 !important; color: #c3c8d1 !important; box-shadow: none !important; }
 html.sht-dark .page strong, html.sht-dark .pg strong { background: #c2185b !important; color: #fff !important; }
 html.sht-dark input, html.sht-dark textarea, html.sht-dark select { background: #1b1d22 !important; color: #e2e5ea !important; border-color: rgba(255,255,255,.15) !important; }
-html.sht-dark .sht-hscroll img, html.sht-dark .sht-thumb-track img, html.sht-dark .n5_htnrtp img { background: #1b1d22 !important; }
+html.sht-dark .sht-hscroll img, html.sht-dark .sht-thumb-track img, html.sht-dark .n5_htnrtp:not(.style1) img { background: #1b1d22 !important; }
 html.sht-dark #__qa .qa-item { background: #24262d !important; color: #e2e5ea !important; }
 html.sht-dark #__shtAcctBar { background: #24262d !important; color: #e2e5ea !important; }
 html.sht-dark .pp-unblock { background: #24262d !important; color: #aab1bd !important; }
