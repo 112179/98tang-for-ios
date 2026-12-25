@@ -5,6 +5,7 @@
   'use strict';
   if (window.__sht) return;
   window.__sht = 1;
+  try { if (localStorage.getItem('sht_hphoto_pref') !== '0') document.documentElement.classList.add('sht-hphoto'); window.__sht_hphoto_on = true; } catch (e) { document.documentElement.classList.add('sht-hphoto'); }
 
   var CSS = `__CSS__`;
 
@@ -59,6 +60,16 @@
 
   /* ---------- 1. 皮肤 ---------- */
   function paint() {
+    // 第一时间（绘制首帧前）开启横向图片布局，避免先竖后横闪烁
+    try {
+      var defaultH = true;
+      try {
+        var savedH = localStorage.getItem('sht_hphoto_pref');
+        if (savedH !== null) defaultH = (savedH === '1');
+      } catch (e0) {}
+      if (defaultH) document.documentElement.classList.add('sht-hphoto');
+      window.__sht_hphoto_on = defaultH;
+    } catch (e0) {}
     var st = document.createElement('style');
     st.id = '__sht_css';
     st.textContent = CSS;
@@ -672,11 +683,80 @@
     }, true);
   }
 
+  /* 早期图片横向化：DOM 解析阶段就捕获图片容器并立即横向排布，在用户看到第一帧前完成 */
+  var earlyObs = null;
+  function earlyArrangeLoop() {
+    if (typeof MutationObserver !== 'function') return;
+    if (document.body) {
+      arrangePhotos(window.__sht_hphoto_on !== false);
+      return;
+    }
+    // document.body 尚未生成：监听 documentElement 子节点插入，body 一出现立即处理
+    var target = document.documentElement || document;
+    earlyObs = new MutationObserver(function () {
+      if (document.body) {
+        try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {}
+        // 长期轻量监听新增帖子卡片/正文（防抖 30ms 合批，仅 childList；翻页或「下一页」插入后立即处理，不等定时器）
+        var pendingRun = false;
+        var childObs = new MutationObserver(function (muts) {
+          var need = false;
+          for (var i = 0; i < muts.length && !need; i++) {
+            var added = muts[i].addedNodes || [];
+            for (var j = 0; j < added.length; j++) {
+              var n = added[j];
+              if (!n || n.nodeType !== 1) continue;
+              if (n.classList && (n.classList.contains('sht-thumb-track') || n.classList.contains('sht-hscroll'))) continue;
+              if ((n.matches && n.matches('.n5_htmk, .plc')) || (n.querySelector && (n.querySelector('.n5_htnrtp') || n.querySelector('.n5_htmk') || n.querySelector('img')))) {
+                need = true; break;
+              }
+            }
+          }
+          if (need && !pendingRun) {
+            // 同步执行（MutationObserver 微任务在浏览器绘制帧之前完成），用户看不到纵向中间态
+            try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {}
+          }
+        });
+        var obsTarget = document.querySelector('#threadlist') || document.querySelector('.threadlist') || document.body;
+        try { childObs.observe(obsTarget, { childList: true, subtree: true }); } catch (e) {}
+        // 同时监听 body 的直接子块（适配 SPA 下一页整段替换 #wp / #ct 的情况）
+        try { childObs.observe(document.body, { childList: true, subtree: false }); } catch (e) {}
+        if (earlyObs) earlyObs.disconnect();
+      }
+    });
+    earlyObs.observe(target, { childList: true, subtree: true });
+    setTimeout(function () { try { earlyObs.disconnect(); } catch (e) {} }, 12000);
+    // 同时跑几次极快重试（16ms/50ms/120ms/250ms），确保正文节点刚生成就完成横向化
+    [16, 50, 120, 250, 500].forEach(function (ms) {
+      setTimeout(function () { try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {} }, ms);
+    });
+  }
+
+  function handleAddedNodePhotos(node) {
+    if (!node) return;
+    try {
+      if (node.closest && node.closest('.sht-thumb-track, .sht-hscroll')) return;
+      // 处理新插入的帖子卡片
+      if (node.matches && node.matches('.n5_htmk')) {
+        arrangePhotos(window.__sht_hphoto_on !== false);
+        return;
+      }
+      if (node.querySelector && (node.querySelector('.n5_htnrtp') || node.querySelector('.n5_htmk'))) {
+        arrangePhotos(window.__sht_hphoto_on !== false);
+        return;
+      }
+      // 详情页正文局部插入图片（如 AJAX 加载下一页）：
+      var host = (node.closest && (node.closest('.message') || node.closest('.t_f'))) || null;
+      if (host && window.__sht_hphoto_on !== false) {
+        collectRuns(host, true);
+      }
+    } catch (e) {}
+  }
+
   /* ---------- 9. 启动 ---------- */
   function boot() {
     try { paint(); } catch (e) {}
     try { setupAntiMisTouch(); forceLoadImages(); } catch (e) {}
-    setTimeout(function () { try { arrangePhotos(true); } catch (e) {} }, 600);
+    try { earlyArrangeLoop(); } catch (e) {}
     try { forceMobile(); } catch (e) {}
     try { killAdClicks(); } catch (e) {}
     try { quick(); } catch (e) {}
@@ -712,7 +792,7 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { try { report(); } catch (e) {} boot(); setTimeout(function () { try { report(); } catch (e) {} }, 2500); });
+    document.addEventListener('DOMContentLoaded', function () { try { arrangePhotos(window.__sht_hphoto_on !== false); forceLoadImages(); } catch (e) {} try { report(); } catch (e) {} boot(); setTimeout(function () { try { report(); } catch (e) {} }, 2500); });
   } else {
     try { report(); } catch (e) {} boot(); setTimeout(function () { try { report(); } catch (e) {} }, 2500);
   }
@@ -865,6 +945,7 @@
       }
       st.textContent = css;
       window.__sht_hphoto_on = (opts.horizontalPhotos !== false);
+      try { localStorage.setItem('sht_hphoto_pref', window.__sht_hphoto_on ? '1' : '0'); } catch (e0) {}
       arrangePhotos(window.__sht_hphoto_on);
 
       var qa = document.getElementById('__qa');
