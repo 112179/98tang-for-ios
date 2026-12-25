@@ -1,8 +1,7 @@
-/* 115-compatible download link auto-detection bridge (WKWebView).
- * Inject at .atDocumentStart, forMainFrameOnly: false.
- * Posts detected link sets to window.webkit.messageHandlers.cloud115.
- * Intentionally avoids any global MutationObserver: only bounded timers and
- * (when present) a narrow, self-disconnecting container observer.
+/* 115 云下载链接自动识别桥（WKWebView）。
+ * 只识别并自动上报：磁力链接（magnet）、ed2k 链接、115 分享链接（115.com/115cdn.com/anxia.com 的 /s/ 链接）。
+ * 普通 http(s) 下载直链不再自动识别（仍可在面板里手动添加）。
+ * 检测结果通过 window.webkit.messageHandlers.cloud115 上报给原生。
  */
 (function () {
   'use strict';
@@ -30,7 +29,8 @@
   var ED2K_RE = /ed2k:\/\/\|file\|([^|"'\s<>]+?)\|(\d+)\|([0-9a-f]{32})\|([^"'\s<>]*?\/)/gi;
   var HTTP_RE = /https?:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d+)?(?:\/[^\s"'<>()\[\]{}（）【】《》「」『』，。、；：！？]*)?/gi;
 
-  var S115_TEST_RE = /^https?:\/\/(?:www\.)?(?:115|115cdn|anxia)\.(?:com|net)\//i;
+  /* 115 分享链接：https://115.com/s/xxx 或 115cdn/anxia 镜像的 /s/ 路径 */
+  var S115_TEST_RE = /^https?:\/\/(?:www\.)?(?:115|115cdn|anxia)\.(?:com|net)\/s\/[a-z0-9]/i;
   var DL_EXT_RE = /\.(?:mp4|mkv|avi|mov|ts|m2ts|wmv|rmvb|flv|webm|torrent|zip|rar|7z|iso)(?:\?[^/?#]*)?(?:#.*)?$/i;
   var IMG_EXT_RE = /\.(?:jpe?g|png|gif|webp|bmp|svg|ico|tiff?)(?:\?[^/?#]*)?(?:#.*)?$/i;
   var FORUM_PAGE_RE = /(?:\.(?:html?|php|asp|aspx)(?:\?|$)|forum\.php|viewthread\.php|thread-\d+|forum-\d+)/i;
@@ -132,13 +132,10 @@
         } else if (hit.kind === 'ed2k') {
           addLink('ed2k', 'e:' + hit.m[3].toLowerCase(), cleanUrl(hit.raw), out, seen);
         } else {
+          // 只保留 115 分享链接；普通 http(s) 视频/压缩包/种子直链不自动识别
           var u = cleanUrl(hit.raw);
-          if (!u || IMG_EXT_RE.test(u)) continue;
-          if (S115_TEST_RE.test(u)) {
-            addLink('http', 'u:' + u, u, out, seen);
-          } else if (DL_EXT_RE.test(u) || (labeled && !FORUM_PAGE_RE.test(u))) {
-            addLink('http', 'u:' + u, u, out, seen);
-          }
+          if (!u) continue;
+          if (S115_TEST_RE.test(u)) addLink('http', 'u:' + u, u, out, seen);
         }
       }
     }

@@ -200,7 +200,7 @@ check('ed2k with Chinese filename, | delimiters, p= params, closing / intact', (
   assert.strictEqual(links[1], 'ed2k://|file|测试|42|ABCDEF0123456789ABCDEF0123456789|p=192.168.1.1:4662|/');
 });
 
-check('a[href] + data-* attributes, no jpg/png/forum links, direct mp4/torrent kept', () => {
+check('a[href] + data-* only keeps magnet/ed2k/115 share links; http/mp4/torrent/images/forum links dropped', () => {
   const e = makeEnv();
   e.add('a', { href: 'magnet:?xt=urn:btih:1111111111111111111111111111111111111111&amp;dn=X' });
   e.add('a', { href: 'https://115.com/s/abc123?pass=xyz&amp;foo=1' });
@@ -210,24 +210,25 @@ check('a[href] + data-* attributes, no jpg/png/forum links, direct mp4/torrent k
   e.add('a', { href: 'https://img.example.com/cover.png?x=1' });
   e.add('a', { href: 'https://www.sehuatang.net/forum.php?mod=viewthread&tid=999' });
   e.add('a', { href: 'https://www.sehuatang.net/thread-123-1-1.html' });
+  e.add('a', { href: 'https://115.com/?ct=file' });
   e.add('div', { 'data-clipboard-text': 'magnet:?xt=urn:btih:2222222222222222222222222222222222222222' });
   e.add('div', { 'data-url': 'https://115cdn.com/s/xyz' });
   e.add('div', { 'data-link': 'https://anxia.com/s/foo' });
   const links = e.window.SHTCloud115.scan().links;
-  assert.strictEqual(links.length, 7, 'got: ' + JSON.stringify(links));
-  assert.ok(links.indexOf('https://cdn.example.com/movie/part01.mp4?token=aa') >= 0);
-  assert.ok(links.indexOf('http://files.example.com/a.torrent') >= 0);
+  assert.strictEqual(links.length, 5, 'got: ' + JSON.stringify(links));
   assert.ok(links.indexOf('https://115.com/s/abc123?pass=xyz&foo=1') >= 0);
-  assert.ok(!links.some(u => /\.jpg|\.png|forum\.php|thread-123/.test(u)));
+  assert.ok(links.indexOf('https://115cdn.com/s/xyz') >= 0);
+  assert.ok(links.indexOf('https://anxia.com/s/foo') >= 0);
+  assert.ok(!links.some(u => /\.mp4|\.torrent|\.jpg|\.png|forum\.php|thread-123|115\.com\/\?/.test(u)), 'no http/other links: ' + JSON.stringify(links));
 });
 
-check('download-labeled container allows non-extension http link; unlabeled does not', () => {
+check('download-labeled container still ignores plain http links; only magnet/ed2k/115 kept', () => {
   const e = makeEnv();
   const labeled = e.add('div', { title: '下载链接' });
   e.add('a', { href: 'https://dl.example.com/get?id=42' }, '', labeled);
-  e.add('a', { href: 'https://dl.example.com/get?id=99' });
+  e.add('a', { href: 'ed2k://|file|x.mkv|1024|0123456789abcdef0123456789abcdef|/' }, '', labeled);
   const links = e.window.SHTCloud115.scan().links;
-  assert.deepStrictEqual(Array.from(links), ['https://dl.example.com/get?id=42']);
+  assert.deepStrictEqual(Array.from(links), ['ed2k://|file|x.mkv|1024|0123456789abcdef0123456789abcdef|/']);
 });
 
 check('cap at 200 links', () => {
