@@ -80,9 +80,10 @@ struct BrowserWebView: UIViewRepresentable {
         cfg.websiteDataStore = .default()
 
         let ucc = WKUserContentController()
+        // 容器里省掉 iframe（广告/统计）的整套脚本注入与解析，只注入主框架
         ucc.addUserScript(WKUserScript(source: Injected.js,
                                        injectionTime: .atDocumentStart,
-                                       forMainFrameOnly: false))
+                                       forMainFrameOnly: RuntimeEnvironment.isContainer))
         ucc.add(context.coordinator, name: "sht")
         ucc.add(context.coordinator, name: "cloud115")
         ucc.add(context.coordinator, name: "accountBridge")
@@ -229,7 +230,11 @@ struct BrowserWebView: UIViewRepresentable {
         // MARK: navigation
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            DispatchQueue.main.async { self.model.isLoading = true }
+            DispatchQueue.main.async {
+                self.model.isLoading = true
+                // 新页面是全新 JS 环境：让布局设置重新下发一次
+                self.model.layout.invalidateCache()
+            }
         }
 
         private var lastScrollY: CGFloat = -1

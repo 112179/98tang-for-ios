@@ -63,6 +63,9 @@ final class LayoutSettings: ObservableObject {
         d.set(horizontalPhotos, forKey: prefix + "horizontalPhotos")
     }
 
+    /// 页面导航后需要重新下发一次（JS 环境是新页面）
+    func invalidateCache() { firstApplyPending = true }
+
     func resetDefaults() {
         lockHorizontal = true
         topExtra = 0
@@ -78,7 +81,10 @@ final class LayoutSettings: ObservableObject {
         horizontalPhotos = true
     }
 
-    func apply(to wv: WKWebView?) {
+    private var lastAppliedJSON: String?
+    private var firstApplyPending = true
+
+    func apply(to wv: WKWebView?, force: Bool = false) {
         guard let wv else { return }
         // 原生横向滚动锁定
         if lockHorizontal {
@@ -99,9 +105,14 @@ final class LayoutSettings: ObservableObject {
             "showQuickFab": showQuickFab,
             "showAcctBar": showAcctBar,
             "horizontalPhotos": horizontalPhotos,
+            "container": RuntimeEnvironment.isContainer,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: dict),
               let json = String(data: data, encoding: .utf8) else { return }
+        // 页面加载完成后参数没变就不重复下发，避免每次导航多跑一次 JS
+        if !force, json == lastAppliedJSON, !firstApplyPending { return }
+        firstApplyPending = false
+        lastAppliedJSON = json
         let js = "window.__shtApplyLayout ? window.__shtApplyLayout(\(json)) : 'no-fn'"
         wv.evaluateJavaScript(js, completionHandler: nil)
     }

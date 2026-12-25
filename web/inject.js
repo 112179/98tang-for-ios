@@ -618,6 +618,9 @@
           }
         }
         if (im.style && im.style.opacity === '0') im.style.opacity = '1';
+        // 异步解码 + 视口外懒加载，避免容器里一次性解码全部图片造成主线程卡顿
+        if (im.decoding !== 'async') im.decoding = 'async';
+        if (!im.getAttribute('loading')) im.setAttribute('loading', 'lazy');
       }
     } catch (e) {}
   }
@@ -763,7 +766,10 @@
     try { blocks(); } catch (e) {}
     try { scheduleFix(); } catch (e) {}
     setTimeout(function () { try { blocks(); } catch (e) {} }, 1500);
-    var imgTimer = setInterval(function () { try { forceLoadImages(); arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {} }, 2000);
+    var imgTimer = setInterval(function () {
+      if (document.visibilityState && document.visibilityState !== 'visible') return; // 隐藏时不空转
+      try { forceLoadImages(); arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {}
+    }, 2500);
     setTimeout(function () { try { clearInterval(imgTimer); } catch (e) {} }, 90000);
     window.addEventListener('scroll', function () { try { forceLoadImages(); } catch (e) {} }, { passive: true });
     window.addEventListener('load', function () { try { scheduleFix(); } catch (e) {} });
@@ -783,12 +789,15 @@
         return ret;
       };
     } catch (e) {}
-    setInterval(function () {
+    var urlWatchCount = 0;
+    var urlWatch = setInterval(function () {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
       try {
         var u = location.href;
         if (u !== lastUrl) { lastUrl = u; scheduleFix(); }
       } catch (e) {}
-    }, 1000);
+      if (++urlWatchCount > 120) clearInterval(urlWatch); // 3 分钟后停止，避免长驻页面持续空转
+    }, 1500);
   }
 
   if (document.readyState === 'loading') {
@@ -935,8 +944,18 @@
       }
       css += '#__qa .qa-fab { transform: scale(' + (parseFloat(opts.fabScale) || 1) + ') !important; transform-origin: ' + (opts.fabSideLeft ? 'bottom left' : 'bottom right') + ' !important; }\n';
       css += '#__qa { transform: none !important; }\n';
+      if (opts.container) {
+        // 容器内无 GPU 加速：关闭动画/过渡/滤镜/阴影，降低合成开销
+        css += '*, *::before, *::after { animation: none !important; transition: none !important; }\n';
+        css += '* { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; }\n';
+        css += '.n5_htmk, .plc, #__qa .qa-item, #__qa .qa-fab { box-shadow: none !important; }\n';
+        rootEl.classList.add('sht-container');
+      } else {
+        rootEl.classList.remove('sht-container');
+      }
       // 横向图片排列类挂在 html 上
       var rootEl = document.documentElement;
+      if (opts.container === undefined && /GNOIX|LC_HOME_PATH/i.test(navigator.userAgent)) opts.container = true;
       if (opts.horizontalPhotos !== false) {
         rootEl.classList.add('sht-hphoto');
         css += 'html.sht-hphoto body { overflow-x: hidden !important; }\n';

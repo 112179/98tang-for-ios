@@ -158,6 +158,9 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     func applySiteRewrite() {
+        // 没有自定义镜像域名或关闭了改写时跳过，省一次脚本调用
+        guard site.rewriteForumLinks,
+              site.baseURLString != "https://www.sehuatang.net" else { return }
         guard let wv = webView else { return }
         let legacyHosts = ["sehuatang.net"]
         let info: [String: Any] = [
