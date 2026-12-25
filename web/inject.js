@@ -6,6 +6,11 @@
   if (window.__sht) return;
   window.__sht = 1;
   try { if (localStorage.getItem('sht_hphoto_pref') !== '0') document.documentElement.classList.add('sht-hphoto'); window.__sht_hphoto_on = true; } catch (e) { document.documentElement.classList.add('sht-hphoto'); }
+  try {
+    var _th = localStorage.getItem('sht_theme_pref') || 'light';
+    if (_th === 'dark') document.documentElement.classList.add('sht-dark');
+    else if (_th === 'eyecare') document.documentElement.classList.add('sht-eyecare');
+  } catch (e) {}
 
   var CSS = `__CSS__`;
 
@@ -910,6 +915,28 @@
     } catch (e) {}
   }
 
+  function shtApplyTheme(opts) {
+    try {
+      if (!opts || typeof opts !== 'object') return false;
+      var el = document.documentElement;
+      var theme = opts.theme || 'light';
+      el.classList.remove('sht-dark', 'sht-eyecare');
+      if (theme === 'dark') el.classList.add('sht-dark');
+      else if (theme === 'eyecare') el.classList.add('sht-eyecare');
+      try { localStorage.setItem('sht_theme_pref', theme); } catch (e0) {}
+      // 更新 meta color-scheme / theme-color 让滚动条和状态栏配合
+      try {
+        var mt = document.querySelector('meta[name="theme-color"]');
+        if (!mt && document.head) {
+          mt = document.createElement('meta'); mt.name = 'theme-color';
+          document.head.appendChild(mt);
+        }
+        if (mt) mt.content = theme === 'dark' ? '#101114' : (theme === 'eyecare' ? '#f2e7d0' : '#ffffff');
+      } catch (e1) {}
+      return true;
+    } catch (e) { return false; }
+  }
+
   function shtApplyLayout(opts) {
     try {
       if (!opts || typeof opts !== 'object') return false;
@@ -968,8 +995,10 @@
       arrangePhotos(window.__sht_hphoto_on);
 
       var qa = document.getElementById('__qa');
+      var immersive = opts.immersive === true;
+      if (immersive) rootEl.classList.add('sht-immersive'); else rootEl.classList.remove('sht-immersive');
       if (qa) {
-        qa.style.display = opts.showQuickFab === false ? 'none' : 'flex';
+        qa.style.display = (immersive || opts.showQuickFab === false) ? 'none' : 'flex';
         var offY = 196 + (parseFloat(opts.fabOffsetY) || 0);
         if (opts.fabSideLeft) {
           qa.style.setProperty('left', '14px', 'important');
@@ -985,7 +1014,7 @@
       }
       var acct = document.getElementById('__shtAcctBar');
       if (acct) {
-        acct.style.display = opts.showAcctBar === false ? 'none' : 'flex';
+        acct.style.display = (immersive || opts.showAcctBar === false) ? 'none' : 'flex';
       }
 
       // topExtra：在现有 fixHeaderOverlap 基础上额外微调 body padding-top（正数往下、负数往上）
@@ -996,4 +1025,5 @@
     } catch (e) { return false; }
   }
   window.__shtApplyLayout = shtApplyLayout;
+  window.__shtApplyTheme = shtApplyTheme;
 })();

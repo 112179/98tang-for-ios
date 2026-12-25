@@ -106,6 +106,7 @@ final class LayoutSettings: ObservableObject {
             "showAcctBar": showAcctBar,
             "horizontalPhotos": horizontalPhotos,
             "container": RuntimeEnvironment.isContainer,
+            "immersive": AppearanceSettings.shared.immersive,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: dict),
               let json = String(data: data, encoding: .utf8) else { return }

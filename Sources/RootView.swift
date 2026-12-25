@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @ObservedObject var model: BrowserModel
     @ObservedObject private var layout = LayoutSettings.shared
+    @ObservedObject private var appearance = AppearanceSettings.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,10 +18,36 @@ struct RootView: View {
                 if let msg = model.failedMessage {
                     errorCard(msg)
                 }
+                if appearance.immersive {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            Button {
+                                appearance.immersive = false
+                            } label: {
+                                Image(systemName: "chevron.up.circle.fill")
+                                    .font(.system(size: 28, weight: .semibold))
+                                    .foregroundColor(Color(red: 0.9, green: 0.9, blue: 0.92))
+                                    .frame(width: 44, height: 44)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("退出沉浸阅读模式")
+                            .padding(.trailing, 10)
+                            .padding(.bottom, 14)
+                        }
+                    }
+                }
             }
-            bottomBar
+            if !appearance.immersive {
+                bottomBar
+            }
         }
-        .background(Color(white: 0.97))
+        .background(appearance.effectiveDark ? Color(white: 0.07) : Color(white: 0.97))
+        .preferredColorScheme(appearance.effectiveDark ? .dark : .light)
+        .onChange(of: appearance.immersive) { _ in model.applyAppearance() }
         .sheet(isPresented: $model.showDiag) {
             DiagView(items: model.diag, url: model.webView?.url?.absoluteString ?? "")
                 .presentationDetents([.medium])
@@ -35,6 +62,9 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.showSiteSettings) {
             SiteSettingsView(model: model)
+        }
+        .sheet(isPresented: $model.showAppearanceSettings) {
+            AppearanceSettingsView(settings: model.appearance, webView: model.webView, onApply: { model.applyAppearance() }, onClose: { model.showAppearanceSettings = false })
         }
         .sheet(isPresented: $model.showAccountManager) {
             AccountManagerView(store: model.accountStore, webView: model.webView, onClose: { model.showAccountManager = false })

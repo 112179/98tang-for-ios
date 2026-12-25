@@ -239,3 +239,48 @@ html:not(.sht-hphoto) .n5_htnrtp .sht-thumb-track img { height: auto !important;
 
 /* 列表缩略图：禁止灰底透明懒加载残留 */
 .n5_htnrtp img { opacity: 1 !important; visibility: visible !important; }
+
+
+/* ================= 夜间模式（html.sht-dark） ================= */
+html.sht-dark { background: #101114 !important; color-scheme: dark; }
+html.sht-dark body { background: #101114 !important; color: #d8dbe0 !important; }
+html.sht-dark .n5_tbys { background: #17191e !important; color: #eceef1 !important; }
+html.sht-dark .n5_tbys a, html.sht-dark .n5_tbys span, html.sht-dark .n5_tbys div { color: #eceef1 !important; }
+html.sht-dark .n5_ztflsx, html.sht-dark .n5_zdtys { background: #14161a !important; border-bottom-color: rgba(255,255,255,.08) !important; }
+html.sht-dark .n5_ztflsx a, html.sht-dark .n5_zdtys .orderby a { background: #23262d !important; color: #c3c8d1 !important; }
+html.sht-dark .n5_ztflsx a.xw1, html.sht-dark .n5_ztflsx a.on,
+html.sht-dark .n5_zdtys .orderby a.xw1, html.sht-dark .n5_zdtys .orderby a.on { background: #c2185b !important; color: #fff !important; }
+html.sht-dark .threadlist { background: transparent !important; }
+html.sht-dark .n5_htmk, html.sht-dark .plc { background: #1b1d22 !important; box-shadow: none !important; border-color: rgba(255,255,255,.07) !important; }
+html.sht-dark .n5_htnrjj a { color: #eeeff2 !important; }
+html.sht-dark .n5_mktbmc, html.sht-dark .n5_mktbsj,
+html.sht-dark .n5_htnrxx, html.sht-dark .n5_htnrxx > div, html.sht-dark .n5_htnrxx a,
+html.sht-dark .n5_nrhyxx, html.sht-dark .n5_nrlcbz, html.sht-dark .n5_nrylc { color: #9aa1ac !important; }
+html.sht-dark .n5_mktbmc a, html.sht-dark .n5_nrhyxx a { color: #bcc3ce !important; }
+html.sht-dark .message, html.sht-dark .message * { color: #d6d9df !important; }
+html.sht-dark .message a { color: #f06292 !important; }
+html.sht-dark .message blockquote { background: #242730 !important; border-left-color: #3a3f4b !important; color: #aab1bd !important; }
+html.sht-dark .page, html.sht-dark .pg { background: transparent !important; }
+html.sht-dark .page a, html.sht-dark .pg a { background: #1b1d22 !important; color: #c3c8d1 !important; box-shadow: none !important; }
+html.sht-dark .page strong, html.sht-dark .pg strong { background: #c2185b !important; color: #fff !important; }
+html.sht-dark input, html.sht-dark textarea, html.sht-dark select { background: #1b1d22 !important; color: #e2e5ea !important; border-color: rgba(255,255,255,.15) !important; }
+html.sht-dark .sht-hscroll img, html.sht-dark .sht-thumb-track img, html.sht-dark .n5_htnrtp img { background: #1b1d22 !important; }
+html.sht-dark #__qa .qa-item { background: #24262d !important; color: #e2e5ea !important; }
+html.sht-dark #__shtAcctBar { background: #24262d !important; color: #e2e5ea !important; }
+html.sht-dark .pp-unblock { background: #24262d !important; color: #aab1bd !important; }
+html.sht-dark .n5_dbn, html.sht-dark .n5_foot, html.sht-dark .n5_bottom, html.sht-dark footer, html.sht-dark .footer { background: #17191e !important; color: #cfd3d9 !important; }
+
+/* ================= 护眼暖色（html.sht-eyecare） ================= */
+html.sht-eyecare { background: #f2e7d0 !important; }
+html.sht-eyecare body { background: #f2e7d0 !important; color: #3a2f1e !important; }
+html.sht-eyecare .n5_htmk, html.sht-eyecare .plc { background: #fbf2df !important; box-shadow: none !important; }
+html.sht-eyecare .n5_htnrjj a { color: #2f2617 !important; }
+html.sht-eyecare .message, html.sht-eyecare .message * { color: #3a2f1e !important; }
+html.sht-eyecare .n5_ztflsx, html.sht-eyecare .n5_zdtys { background: #f7edd9 !important; }
+html.sht-eyecare .n5_ztflsx a, html.sht-eyecare .n5_zdtys .orderby a { background: #ebddc2 !important; color: #5b4a31 !important; }
+html.sht-eyecare .n5_ztflsx a.xw1, html.sht-eyecare .n5_ztflsx a.on,
+html.sht-eyecare .n5_zdtys .orderby a.xw1, html.sht-eyecare .n5_zdtys .orderby a.on { background: #c2185b !important; color: #fff !important; }
+html.sht-eyecare .n5_mktbmc, html.sht-eyecare .n5_mktbsj,
+html.sht-eyecare .n5_htnrxx, html.sht-eyecare .n5_htnrxx > div, html.sht-eyecare .n5_htnrxx a { color: #7a6a52 !important; }
+html.sht-eyecare .message blockquote { background: #efe3cb !important; border-left-color: #d8c7a6 !important; }
+html.sht-eyecare input, html.sht-eyecare textarea, html.sht-eyecare select { background: #fbf2df !important; color: #3a2f1e !important; border-color: rgba(90,70,40,.25) !important; }

@@ -8,7 +8,6 @@ struct SHTApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
-                .preferredColorScheme(.light)
         }
     }
 }
@@ -32,8 +31,11 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var showAccountManager = false
     @Published var showLayoutSettings = false
     @Published var showSiteSettings = false
+    @Published var showAppearanceSettings = false
     let accountStore = ForumAccountStore.shared
     let layout = LayoutSettings.shared
+    let appearance = AppearanceSettings.shared
+    private var themeTimer: Timer?
 
     weak var webView: WKWebView?
 
@@ -54,6 +56,7 @@ final class BrowserModel: NSObject, ObservableObject {
 
     func openSettingsMenu() {
         presentAlertSheet(title: "更多功能", message: nil, actions: [
+            ("夜间 · 护眼 · 沉浸阅读", { [weak self] in self?.showAppearanceSettings = true }),
             ("自定义网址 / 广告屏蔽", { [weak self] in self?.showSiteSettings = true }),
             ("界面布局调整", { [weak self] in self?.showLayoutSettings = true }),
             ("手动点选屏蔽广告", { [weak self] in self?.startManualBlock() }),
@@ -171,6 +174,26 @@ final class BrowserModel: NSObject, ObservableObject {
         if let data = try? JSONSerialization.data(withJSONObject: info),
            let json = String(data: data, encoding: .utf8) {
             wv.evaluateJavaScript("window.SHTManualBlock && window.SHTManualBlock.rewriteLinks(\(json))", completionHandler: nil)
+        }
+    }
+
+    func applyAppearance(force: Bool = false) {
+        appearance.recompute()
+        appearance.apply(to: webView)
+        layout.apply(to: webView, force: true)
+        if webView == nil { return }
+        _ = force
+    }
+
+    func startThemeTimerIfNeeded() {
+        guard themeTimer == nil else { return }
+        themeTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            guard let self, let wv = self.webView else { return }
+            let before = self.appearance.effectiveDark
+            self.appearance.recompute()
+            if self.appearance.effectiveDark != before {
+                self.appearance.apply(to: wv)
+            }
         }
     }
 

@@ -232,8 +232,9 @@ struct BrowserWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             DispatchQueue.main.async {
                 self.model.isLoading = true
-                // 新页面是全新 JS 环境：让布局设置重新下发一次
+                // 新页面是全新 JS 环境：让布局与外观设置重新下发一次
                 self.model.layout.invalidateCache()
+                self.model.appearance.invalidate()
             }
         }
 
@@ -255,7 +256,9 @@ struct BrowserWebView: UIViewRepresentable {
                 self.model.isLoading = false
                 self.model.failedMessage = nil
                 self.model.syncState()
+                self.model.startThemeTimerIfNeeded()
                 self.model.layout.apply(to: webView)
+                self.model.appearance.apply(to: webView)
                 self.model.applySiteRewrite()
             }
         }
