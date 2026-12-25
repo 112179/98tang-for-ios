@@ -1,6 +1,69 @@
 import SwiftUI
 import WebKit
 
+
+/// 带滑动防误触追踪的 WKWebView：通过被动手势识别器记录手指位移与滚动状态，
+/// 不干扰正常滑动和点击，仅供导航代理拦截「滑动/滚动刚结束时被误触发的链接跳转」。
+final class GuardedWebView: WKWebView {
+    private(set) var gestureMoved = false
+    private var gestureStart = CGPoint.zero
+    private var lastPanMovedAt: Date = .distantPast
+    private var lastScrollAt: Date = .distantPast
+    private weak var trackedPan: UIPanGestureRecognizer?
+
+    func installTouchTracking() {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleTrackingPan(_:)))
+        pan.cancelsTouchesInView = false
+        pan.delaysTouchesBegan = false
+        pan.delaysTouchesEnded = false
+        pan.delegate = self
+        addGestureRecognizer(pan)
+        trackedPan = pan
+    }
+
+    func markScrolled() {
+        lastScrollAt = Date()
+    }
+
+    /// 当前是否处于「手指正在滑屏 / 刚滑完 0.45 秒内 / 刚滚动完 0.45 秒内」状态
+    func isSwipeOrMomentum() -> Bool {
+        let now = Date()
+        if gestureMoved && now.timeIntervalSince(lastPanMovedAt) < 0.45 { return true }
+        if now.timeIntervalSince(lastPanMovedAt) < 0.35 { return true }
+        if now.timeIntervalSince(lastScrollAt) < 0.45 { return true }
+        return false
+    }
+
+    @objc private func handleTrackingPan(_ gr: UIPanGestureRecognizer) {
+        switch gr.state {
+        case .began:
+            gestureStart = gr.location(in: self)
+            gestureMoved = false
+        case .changed:
+            let p = gr.location(in: self)
+            let movedDist = hypot(p.x - gestureStart.x, p.y - gestureStart.y)
+            if gr.translation(in: self).y.magnitude > 7 || gr.translation(in: self).x.magnitude > 7 || movedDist > 10 {
+                gestureMoved = true
+                lastPanMovedAt = Date()
+            }
+        case .ended, .cancelled, .failed:
+            if gestureMoved { lastPanMovedAt = Date() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                self?.gestureMoved = false
+            }
+        default:
+            break
+        }
+    }
+}
+
+extension GuardedWebView: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return true
+    }
+}
+
 struct BrowserWebView: UIViewRepresentable {
     @ObservedObject var model: BrowserModel
 
@@ -25,13 +88,14 @@ struct BrowserWebView: UIViewRepresentable {
         ucc.add(context.coordinator, name: "accountBridge")
         cfg.userContentController = ucc
 
-        let wv = WKWebView(frame: .zero, configuration: cfg)
+        let wv = GuardedWebView(frame: .zero, configuration: cfg)
         wv.customUserAgent = Self.userAgent
         wv.allowsBackForwardNavigationGestures = true
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.scrollView.delegate = context.coordinator
         wv.scrollView.alwaysBounceHorizontal = false
         wv.navigationDelegate = context.coordinator
+        (wv as? GuardedWebView)?.installTouchTracking()
         wv.uiDelegate = context.coordinator
         wv.isOpaque = false
         wv.backgroundColor = .systemBackground
@@ -168,7 +232,12 @@ struct BrowserWebView: UIViewRepresentable {
             DispatchQueue.main.async { self.model.isLoading = true }
         }
 
+        private var lastScrollY: CGFloat = -1
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            if abs(scrollView.contentOffset.y - lastScrollY) > 0.5 {
+                lastScrollY = scrollView.contentOffset.y
+                (scrollView.superview as? GuardedWebView)?.markScrolled()
+            }
             // 固定横向位置：禁止左右位移（双指缩放时不干预）
             guard self.model.layout.lockHorizontal, !scrollView.isZooming, !scrollView.isZoomBouncing else { return }
             if abs(scrollView.contentOffset.x) > 0.5 {
@@ -207,6 +276,12 @@ struct BrowserWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            // 滑动/滚动刚结束时的误触链接跳转：直接取消（原生层兜底，WebKit 合成点击也逃不过）
+            if navigationAction.navigationType == .linkActivated,
+               let gwv = webView as? GuardedWebView, gwv.isSwipeOrMomentum() {
+                decisionHandler(.cancel)
+                return
+            }
             // 自定义镜像站开启链接替换时，点原域名链接自动跳到新域名
             if let url = navigationAction.request.url {
                 let rewritten = self.model.site.rewriteLegacyURL(url)

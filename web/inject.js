@@ -614,39 +614,61 @@
   function setupAntiMisTouch() {
     if (window.__shtAntiTouch) return;
     window.__shtAntiTouch = 1;
-    var sx = 0, sy = 0, moved = false, active = false;
+    var sx = 0, sy = 0, syPage = 0, moved = false, active = false, lastScrollEvt = 0;
+
+    window.addEventListener('scroll', function () {
+      lastScrollEvt = Date.now();
+    }, { passive: true });
 
     document.addEventListener('touchstart', function (e) {
       var t = e.touches && e.touches[0];
       if (!t) return;
-      sx = t.clientX; sy = t.clientY; moved = false; active = true;
+      sx = t.clientX; sy = t.clientY; syPage = window.pageYOffset || 0;
+      moved = false; active = true;
     }, true);
 
     document.addEventListener('touchmove', function (e) {
       if (!active) return;
       var t = e.touches && e.touches[0];
       if (!t) return;
-      if (Math.abs(t.clientX - sx) > 9 || Math.abs(t.clientY - sy) > 9) moved = true;
+      var dx = Math.abs(t.clientX - sx), dy = Math.abs(t.clientY - sy);
+      var scrollDelta = Math.abs((window.pageYOffset || 0) - syPage);
+      if (dx > 8 || dy > 8 || scrollDelta > 4) moved = true;
     }, true);
 
-    document.addEventListener('touchend', function () {
-      if (moved) setTimeout(function () { moved = false; }, 350);
-      active = false;
-    }, true);
-
-    document.addEventListener('click', function (e) {
-      if (!moved) return;
-      var cur = e.target;
-      while (cur && cur !== document.documentElement) {
-        if (cur.id === '__qa' || cur.id === '__shtBlockBar' || cur.id === '__shtBlockMenu' || cur.id === '__shtAcctBar') return;
-        cur = cur.parentElement || cur.parentNode;
+    function isAppUI(el) {
+      while (el && el.nodeType === 1 && el.tagName !== 'HTML') {
+        var id = el.id || '';
+        if (id === '__qa' || id === '__shtBlockBar' || id === '__shtBlockMenu' || id === '__shtAcctBar' ||
+            id === '__sht_settings' || id === '__toast') return true;
+        el = el.parentElement || el.parentNode;
       }
-      var a = e.target && e.target.closest ? e.target.closest('a') : null;
-      if (a) {
+      return false;
+    }
+
+    document.addEventListener('touchend', function (e) {
+      var wasMoved = moved || Math.abs((window.pageYOffset || 0) - syPage) > 4;
+      active = false;
+      if (!wasMoved) return;
+      // iOS 官方机制：touchend 捕获阶段 preventDefault 可直接取消 WebKit 随后生成的合成 click 与链接跳转
+      if (!isAppUI(e.target)) {
         e.preventDefault();
         e.stopPropagation();
         if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       }
+      setTimeout(function () { moved = false; }, 600);
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      // 1) 手势滑动导致的合成 click
+      var ghostByMove = moved;
+      // 2) 惯性滚动期间（滚动事件刚发生 250ms 内）触发的页面点击
+      var ghostByMomentum = (Date.now() - lastScrollEvt) < 250;
+      if (!ghostByMove && !ghostByMomentum) return;
+      if (isAppUI(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     }, true);
   }
 
