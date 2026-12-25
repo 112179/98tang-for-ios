@@ -877,7 +877,7 @@
           el.insertBefore(sp, el.firstChild);
         };
         addLabel('.n5_hthfcs', '💬', '回复');
-        addLabel('.n5_htdzcs', '👍', '点评');
+        addLabel('.n5_htdzcs', '👍', '点赞');
         addLabel('.n5_htsccs', '👁', '查看');
         if (!footer.querySelector('.sht-meta-time')) {
           var timeEl = card.querySelector('.n5_mktbsj');
