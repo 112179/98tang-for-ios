@@ -859,7 +859,7 @@
     }
   }
 
-  /* 列表卡片底部信息：给回复/点评/查看数加上文字标签，并把发布日期/作者补到底部 */
+  /* 列表卡片底部信息：重建为干净的带标签信息（回复/点赞/查看 + 作者/发布时间） */
   function enhanceCardMeta() {
     try {
       var cards = document.querySelectorAll('.n5_htmk');
@@ -868,45 +868,35 @@
         if (card.getAttribute('data-sht-meta') === '1') continue;
         var footer = card.querySelector('.n5_htnrxx');
         if (!footer) continue;
-        var addLabel = function (sel, icon, label) {
-          var el = footer.querySelector(sel);
-          if (!el || el.querySelector('.sht-meta-label')) return;
-          var sp = document.createElement('span');
-          sp.className = 'sht-meta-label';
-          sp.textContent = icon + ' ' + label + ' ';
-          el.insertBefore(sp, el.firstChild);
+        var readNum = function (sel) {
+          var el = footer.querySelector(sel + ' a') || footer.querySelector(sel);
+          return el ? (el.textContent || '').trim() : '';
         };
-        addLabel('.n5_hthfcs', '💬', '回复');
-        addLabel('.n5_htdzcs', '👍', '点赞');
-        addLabel('.n5_htsccs', '👁', '查看');
-        if (!footer.querySelector('.sht-meta-time')) {
-          var timeEl = card.querySelector('.n5_mktbsj');
-          var authorEl = card.querySelector('.n5_mktbmc a');
-          var timeText = timeEl ? (timeEl.textContent || '').trim() : '';
-          var authorName = authorEl ? (authorEl.textContent || '').trim() : '';
-          // 有些风格卡片头部无时间时，用页内其它时间字段兜底
-          if (!timeText) {
-            var alt = card.querySelector('.n5_htmktb .n5_mktbsj, .n5_mktbsj');
-            if (alt) timeText = (alt.textContent || '').trim();
-          }
-          var box = document.createElement('div');
-          box.className = 'n5_htnrsj sht-meta-time';
-          var label = document.createElement('span');
-          label.className = 'sht-meta-label';
-          label.textContent = '🕒 ';
-          box.appendChild(label);
-          if (authorName) {
-            var auth = document.createElement('span');
-            auth.className = 'sht-meta-author';
-            auth.textContent = authorName + ' · ';
-            box.appendChild(auth);
-          }
-          var t = document.createElement('span');
-          t.className = 'sht-meta-timetext';
-          t.textContent = timeText || '发布时间未知';
-          box.appendChild(t);
-          footer.appendChild(box);
+        var replies = readNum('.n5_hthfcs');
+        var likes = readNum('.n5_htdzcs');
+        var views = readNum('.n5_htsccs');
+        var timeEl = card.querySelector('.n5_mktbsj');
+        var authorEl = card.querySelector('.n5_mktbmc a');
+        var timeText = timeEl ? (timeEl.textContent || '').trim() : '';
+        var authorName = authorEl ? (authorEl.textContent || '').trim() : '';
+        if (!replies && !likes && !views && !timeText) {
+          card.setAttribute('data-sht-meta', '1');
+          continue;
         }
+        footer.innerHTML = '';
+        footer.classList.add('sht-meta-foot');
+        function addItem(cls, text) {
+          var sp = document.createElement('span');
+          sp.className = 'sht-meta-item ' + cls;
+          sp.textContent = text;
+          footer.appendChild(sp);
+          return sp;
+        }
+        if (replies) addItem('sht-meta-reply', '💬 回复 ' + replies);
+        if (likes) addItem('sht-meta-like', '👍 点赞 ' + likes);
+        if (views) addItem('sht-meta-view', '👁 查看 ' + views);
+        var t = addItem('sht-meta-time', '🕒 ' + (authorName ? authorName + ' · ' : '') + (timeText || '发布时间未知'));
+        if (!timeText) t.classList.add('sht-meta-nodate');
         card.setAttribute('data-sht-meta', '1');
       }
     } catch (e) {}

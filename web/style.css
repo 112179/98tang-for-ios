@@ -289,47 +289,47 @@ html.sht-eyecare .message blockquote { background: #efe3cb !important; border-le
 html.sht-eyecare input, html.sht-eyecare textarea, html.sht-eyecare select { background: #fbf2df !important; color: #3a2f1e !important; border-color: rgba(90,70,40,.25) !important; }
 
 
-/* ===== 列表卡片底部信息：带文字标签的回复/点评/查看 + 发布时间 ===== */
+/* ===== 列表卡片底部信息（脚本重建后的干净布局） ===== */
+.n5_htnrxx.sht-meta-foot,
 .n5_htnrxx {
+  display: flex !important;
   flex-wrap: wrap !important;
-  gap: 6px 14px !important;
-  row-gap: 6px !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px 14px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1.4 !important;
+  padding-top: 8px !important;
+  margin-top: 10px !important;
 }
-.n5_htnrxx > div {
+.n5_htnrxx > .sht-meta-item {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 4px !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+  text-align: left !important;
   font-size: 12px !important;
+  color: #8f97a3 !important;
+  white-space: nowrap !important;
+  position: static !important;
 }
-.n5_htnrxx > div::before {
+.n5_htnrxx > .sht-meta-item::before,
+.n5_htnrxx > .sht-meta-item::after {
   content: none !important;
   background-image: none !important;
   display: none !important;
-  width: 0 !important;
-  height: 0 !important;
 }
-.n5_htnrxx .sht-meta-label {
-  color: #9aa0a8 !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  white-space: nowrap;
-}
-.sht-meta-time {
+.n5_htnrxx > .sht-meta-time {
   margin-left: auto !important;
-  color: #9aa0a8 !important;
-  font-size: 11px !important;
-  white-space: nowrap;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 3px !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
-.sht-meta-time .sht-meta-author { color: #9aa0a8 !important; }
-.sht-meta-time .sht-meta-timetext { color: #9aa0a8 !important; }
-html.sht-dark .n5_htnrxx .sht-meta-label,
-html.sht-dark .sht-meta-time,
-html.sht-dark .sht-meta-time .sht-meta-author,
-html.sht-dark .sht-meta-time .sht-meta-timetext { color: #8a92a0 !important; }
-html.sht-eyecare .n5_htnrxx .sht-meta-label,
-html.sht-eyecare .sht-meta-time,
-html.sht-eyecare .sht-meta-time .sht-meta-author,
-html.sht-eyecare .sht-meta-time .sht-meta-timetext { color: #8a7a62 !important; }
+.n5_htnrxx > .sht-meta-time.sht-meta-nodate { opacity: .55; }
+html.sht-dark .n5_htnrxx > .sht-meta-item { color: #8a92a0 !important; }
+html.sht-eyecare .n5_htnrxx > .sht-meta-item { color: #8a7a62 !important; }
