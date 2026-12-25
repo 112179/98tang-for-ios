@@ -1,18 +1,21 @@
 name: Publish prebuilt IPA to Release
 
-# 可选：发布预先打包好的未签名 IPA 到 Release。
-# 通过手动 Run workflow 传入 tag 与 mirror_base_url，或在仓库 Settings → Secrets and variables → Actions
-# 中配置变量 RELEASE_ASSET_MIRROR；不再默认绑定任何固定私有域名。
+# 发布已在 VPS 用 xtool 构建并后处理好的未签名 IPA 到 GitHub Release。
+# 推 tag v* 自动触发；也可手动 workflow_dispatch 指定 tag / 中转地址。
+# 中转地址优先取手动输入 mirror_base_url，其次取仓库变量 RELEASE_ASSET_MIRROR，
+# 均未配置时使用内置默认中转站。
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.8)'
+        description: 'Release tag (e.g. v2.14)'
         required: true
       mirror_base_url:
-        description: 'Optional prebuilt IPA mirror base URL (only for manually hosted prebuilt packages)'
+        description: 'Optional prebuilt IPA mirror base URL'
         required: false
-        default: ""
+        default: ''
 
 permissions:
   contents: write
@@ -36,17 +39,9 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
           fi
           VER="${TAG#v}"
-          # 默认从本仓库同版本 tag 已上传的 Release 资产读取；若配置了 mirror_base_url 则从该中转下载。
-          # 纯 GitHub 构建发布场景请使用手动 Run workflow 或本仓库自带 build.yml。
-          if [ -n "${{ github.event.inputs.mirror_base_url }}" ]; then
-            BASE="${{ github.event.inputs.mirror_base_url }}"
-          else
-            BASE="${{ vars.RELEASE_ASSET_MIRROR }}"
-          fi
-          if [ -z "$BASE" ]; then
-            echo "::error::请配置仓库变量 RELEASE_ASSET_MIRROR，或在手动触发时填写 mirror_base_url。"
-            exit 1
-          fi
+          BASE="${{ github.event.inputs.mirror_base_url }}"
+          if [ -z "$BASE" ]; then BASE="${{ vars.RELEASE_ASSET_MIRROR }}"; fi
+          if [ -z "$BASE" ]; then BASE="https://ziliao.071028.xyz"; fi
           NAME="Tang98-${VER}-unsigned.ipa"
           WORK="/tmp/release-${TAG}"
           mkdir -p "$WORK"
@@ -56,8 +51,8 @@ jobs:
           EXPECTED="$(awk '{print $1}' "$WORK/$NAME.sha256")"
           echo "${EXPECTED}  $WORK/$NAME" | sha256sum -c -
 
-          sha256sum "$WORK/$NAME" | awk '{print $1}' > "$WORK/$NAME.sha256.file"
-          mv "$WORK/$NAME.sha256.file" "$WORK/$NAME.sha256"
+          sha256sum "$WORK/$NAME" | awk '{print $1}' > "$WORK/$NAME.sha256.tmp"
+          mv "$WORK/$NAME.sha256.tmp" "$WORK/$NAME.sha256"
           ls -lh "$WORK"
 
           NOTES="$GITHUB_WORKSPACE/docs/releases/${TAG}.md"
