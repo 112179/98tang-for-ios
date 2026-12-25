@@ -201,40 +201,41 @@ html.sht-hphoto .sht-hscroll img {
   border-radius: 10px !important;
   display: block !important;
 }
-html.sht-hphoto .n5_htnrtp.sht-hthumb,
-html.sht-hphoto .n5_htnrtp .ztyzjj {
+html.sht-hphoto .n5_htnrtp .sht-thumb-track {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
+  align-items: center !important;
   gap: 8px !important;
   overflow-x: auto !important;
-  -webkit-overflow-scrolling: touch;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
   scrollbar-width: none !important;
+  margin: 0 0 6px 0 !important;
+  max-width: 100% !important;
 }
-html.sht-hphoto .n5_htnrtp.sht-hthumb::-webkit-scrollbar,
-html.sht-hphoto .n5_htnrtp .ztyzjj::-webkit-scrollbar { display: none !important; }
-html.sht-hphoto .n5_htnrtp.sht-hthumb a,
-html.sht-hphoto .n5_htnrtp .ztyzjj a {
+html.sht-hphoto .n5_htnrtp .sht-thumb-track::-webkit-scrollbar { display: none !important; }
+html.sht-hphoto .n5_htnrtp .sht-thumb-track > a {
   flex: 0 0 62% !important;
   width: 62% !important;
-}
-html.sht-hphoto .n5_htnrtp.sht-hthumb img {
-  width: 100% !important;
-  height: 170px !important;
-  max-height: 170px !important;
-  object-fit: cover !important;
-}
-
-
-/* 关闭横向图片模式时，已生成的轨道退回普通纵向排列 */
-html:not(.sht-hphoto) .sht-hscroll {
-  display: block !important;
-  overflow: visible !important;
+  max-width: 62% !important;
   margin: 0 !important;
-  padding: 0 !important;
+  display: block !important;
 }
-html:not(.sht-hphoto) .sht-hscroll img {
-  height: auto !important;
-  max-width: 100% !important;
-  margin: 10px auto !important;
+html.sht-hphoto .n5_htnrtp .sht-thumb-track img {
+  width: 100% !important;
+  height: 180px !important;
+  max-height: 180px !important;
+  object-fit: cover !important;
+  border-radius: 10px !important;
+  display: block !important;
+  opacity: 1 !important;
 }
+
+/* 关闭横向图片模式时，列表轨道恢复普通块级流 */
+html:not(.sht-hphoto) .n5_htnrtp .sht-thumb-track { display: block !important; }
+html:not(.sht-hphoto) .n5_htnrtp .sht-thumb-track > a { width: auto !important; max-width: 100% !important; }
+html:not(.sht-hphoto) .n5_htnrtp .sht-thumb-track img { height: auto !important; max-height: 220px !important; }
+
+/* 列表缩略图：禁止灰底透明懒加载残留 */
+.n5_htnrtp img { opacity: 1 !important; visibility: visible !important; }

@@ -590,9 +590,70 @@
     }
   }
 
+  function forceLoadImages() {
+    try {
+      var imgs = document.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++) {
+        var im = imgs[i];
+        if (!im.getAttribute) continue;
+        if (im.classList && im.classList.contains('ignore_lazy')) continue;
+        var cur = im.getAttribute('src') || '';
+        var cand = im.getAttribute('data-src') || im.getAttribute('file') || im.getAttribute('original') ||
+                   im.getAttribute('zoomfile') || im.getAttribute('data-original') || '';
+        var isPlaceholder = (!cur || cur.indexOf('data:image') === 0 || /common\/images\/(noimage|loading|blank)/i.test(cur));
+        if (cand && cand.indexOf('data:') !== 0 && (isPlaceholder || im.naturalWidth === 0)) {
+          if (cand.indexOf('http') === 0 || cand.indexOf('/') === 0 || cand.indexOf('./') === 0 || /\.\w{3,4}(\?|$)/.test(cand)) {
+            im.setAttribute('src', cand);
+          }
+        }
+        if (im.style && im.style.opacity === '0') im.style.opacity = '1';
+      }
+    } catch (e) {}
+  }
+
+  function setupAntiMisTouch() {
+    if (window.__shtAntiTouch) return;
+    window.__shtAntiTouch = 1;
+    var sx = 0, sy = 0, moved = false, active = false;
+
+    document.addEventListener('touchstart', function (e) {
+      var t = e.touches && e.touches[0];
+      if (!t) return;
+      sx = t.clientX; sy = t.clientY; moved = false; active = true;
+    }, true);
+
+    document.addEventListener('touchmove', function (e) {
+      if (!active) return;
+      var t = e.touches && e.touches[0];
+      if (!t) return;
+      if (Math.abs(t.clientX - sx) > 9 || Math.abs(t.clientY - sy) > 9) moved = true;
+    }, true);
+
+    document.addEventListener('touchend', function () {
+      if (moved) setTimeout(function () { moved = false; }, 350);
+      active = false;
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      if (!moved) return;
+      var cur = e.target;
+      while (cur && cur !== document.documentElement) {
+        if (cur.id === '__qa' || cur.id === '__shtBlockBar' || cur.id === '__shtBlockMenu' || cur.id === '__shtAcctBar') return;
+        cur = cur.parentElement || cur.parentNode;
+      }
+      var a = e.target && e.target.closest ? e.target.closest('a') : null;
+      if (a) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      }
+    }, true);
+  }
+
   /* ---------- 9. 启动 ---------- */
   function boot() {
     try { paint(); } catch (e) {}
+    try { setupAntiMisTouch(); forceLoadImages(); } catch (e) {}
     setTimeout(function () { try { arrangePhotos(true); } catch (e) {} }, 600);
     try { forceMobile(); } catch (e) {}
     try { killAdClicks(); } catch (e) {}
@@ -600,6 +661,9 @@
     try { blocks(); } catch (e) {}
     try { scheduleFix(); } catch (e) {}
     setTimeout(function () { try { blocks(); } catch (e) {} }, 1500);
+    var imgTimer = setInterval(function () { try { forceLoadImages(); arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {} }, 2000);
+    setTimeout(function () { try { clearInterval(imgTimer); } catch (e) {} }, 90000);
+    window.addEventListener('scroll', function () { try { forceLoadImages(); } catch (e) {} }, { passive: true });
     window.addEventListener('load', function () { try { scheduleFix(); } catch (e) {} });
     window.addEventListener('resize', function () { try { fixHeaderOverlap(); } catch (e) {} });
     window.addEventListener('orientationchange', function () { try { scheduleFix(); } catch (e) {} });
@@ -687,10 +751,50 @@
           collectRuns(msgs[m], true);
         }
       }
-      // 列表缩略图：多图卡片加横向滑动类
+      // 列表缩略图：只把纯图片链接抽进干净的横向滑动条，避免把卡片内的非图片元素（文字/搜索框等）挤变形
       var thumbs = document.querySelectorAll('.n5_htnrtp');
       for (var t = 0; t < thumbs.length; t++) {
-        if (thumbs[t].querySelectorAll('img').length >= 2) thumbs[t].classList.toggle('sht-hthumb', enable);
+        var box = thumbs[t];
+        var links = box.querySelectorAll('a');
+        var imgLinks = [];
+        for (var q = 0; q < links.length; q++) {
+          var im = links[q].querySelector('img');
+          if (im && (im.getAttribute('src') || im.getAttribute('data-src') || im.getAttribute('file'))) {
+            // 排除头像、小图标
+            var r = im.getBoundingClientRect();
+            if (r.width >= 60 || r.width === 0) imgLinks.push(links[q]);
+          }
+        }
+        if (imgLinks.length >= 2) {
+          var track = box.querySelector('.sht-thumb-track');
+          if (!track) {
+            track = document.createElement('div');
+            track.className = 'sht-thumb-track';
+            box.insertBefore(track, box.firstChild);
+          }
+          // 用 data-sht-thumb-index 记录，每次图片加载后把 a 移到轨道里（避免重复）
+          for (var m = 0; m < imgLinks.length; m++) {
+            var aEl = imgLinks[m];
+            if (aEl.parentNode !== track) track.appendChild(aEl);
+            var imEl = aEl.querySelector('img');
+            if (imEl) imEl.style.opacity = '1';
+          }
+          box.classList.toggle('sht-hthumb', enable);
+          // 隐藏原容器内剩余的纯图片网格空壳（不含文本链接），其他非图片兄弟保留
+          var subGrids = box.querySelectorAll('.ztyzjj');
+          for (var g = 0; g < subGrids.length; g++) {
+            var sg = subGrids[g];
+            if (!sg.contains(track) && sg.querySelectorAll('a').length === 0) {
+              sg.style.display = 'none';
+            } else if (!sg.contains(track) && (sg.textContent || '').trim().length === 0) {
+              sg.style.display = 'none';
+            }
+          }
+        } else if (enable) {
+          // 单图也统一宽高，避免大小不一
+          var oneImgs = box.querySelectorAll('img');
+          for (var u = 0; u < oneImgs.length; u++) oneImgs[u].style.opacity = '1';
+        }
       }
     } catch (e) {}
   }
@@ -738,7 +842,8 @@
         rootEl.classList.remove('sht-hphoto');
       }
       st.textContent = css;
-      arrangePhotos(opts.horizontalPhotos !== false);
+      window.__sht_hphoto_on = (opts.horizontalPhotos !== false);
+      arrangePhotos(window.__sht_hphoto_on);
 
       var qa = document.getElementById('__qa');
       if (qa) {
