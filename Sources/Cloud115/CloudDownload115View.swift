@@ -331,6 +331,7 @@ private struct CloudDownload115Content: View {
     @State private var progressText = ""
     @State private var message: String?
     @State private var error: String?
+    @State private var cookieNotice: String?
     @State private var quotaState: QuotaState = .loading
     @State private var quotaRequestID = 0
 
@@ -400,7 +401,7 @@ private struct CloudDownload115Content: View {
                 Text("登录 115 网盘后使用云下载")
                     .font(.title3.bold())
                     .padding(.top, 8)
-                Text("使用 115 App 扫码登录，登录态保存在本机 Keychain（与 115-pan-local 登录端独立，互不影响）。")
+                Text("使用 115 App 扫码登录，登录态保存在本机 Keychain；也可在下方从剪贴板导入 115-pan-local 的登录信息，共用一个 115 会话。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -601,11 +602,42 @@ private struct CloudDownload115Content: View {
             }
 
             Section {
+                Button {
+                    UIPasteboard.general.string = store.cookie
+                    cookieNotice = "已复制 115 登录信息，请到其他 App（如 115-pan-local）导入；导入后建议清空剪贴板。"
+                } label: {
+                    Label("复制 115 登录信息", systemImage: "doc.on.doc")
+                }
+                Button {
+                    let raw = UIPasteboard.general.string ?? ""
+                    if store.importCookie(raw) {
+                        cookieNotice = "已导入 115 登录信息并切换会话。"
+                        quotaState = .loading
+                        Task { await loadQuota() }
+                    } else {
+                        cookieNotice = "剪贴板里没有有效的 115 登录信息（需要 UID/CID/SEID/KID，且不能是 _A1_ 网页会话）。"
+                    }
+                } label: {
+                    Label("从剪贴板导入登录信息", systemImage: "square.and.arrow.down")
+                }
                 Button(role: .destructive) {
                     store.logout()
                     quotaState = .loading
+                    cookieNotice = nil
                 } label: {
                     Label("退出 115 登录", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            } header: {
+                Text("账号")
+            } footer: {
+                Text("登录信息可用于在 115-pan-local 与本 App 之间共用同一个 115 登录会话；等同于账号凭证，请勿发给他人。")
+            }
+
+            if let cookieNotice {
+                Section {
+                    Text(cookieNotice)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

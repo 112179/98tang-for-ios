@@ -77,6 +77,46 @@ final class Cloud115Store: ObservableObject {
         setCookie("")
     }
 
+    /// 解析并规范化从另一个 App 复制来的 115 Cookie（UID/CID/SEID/KID）。
+    /// 兼容带 "Cookie:" 前缀、换行、多余空白；拒绝 `_A1_` 网页会话（云下载接口不可用）。
+    nonisolated static func cleanedCookie(from raw: String) -> String? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if text.lowercased().hasPrefix("cookie:") {
+            text = String(text.dropFirst(7)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let decoded = text.removingPercentEncoding, decoded.contains("UID=") {
+            text = decoded
+        }
+        var pairs: [(String, String)] = []
+        var dict: [String: String] = [:]
+        for part in text.split(whereSeparator: { $0 == ";" || $0 == "\n" || $0 == "\r" }) {
+            let pieces = part.split(separator: "=", maxSplits: 1).map {
+                String($0).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard pieces.count == 2, !pieces[0].isEmpty else { continue }
+            pairs.append((pieces[0], pieces[1]))
+            dict[pieces[0]] = pieces[1]
+        }
+        let required = ["UID", "CID", "SEID", "KID"]
+        guard required.allSatisfy({ !(dict[$0] ?? "").isEmpty }) else { return nil }
+        guard let uid = dict["UID"], !uid.contains("_A1_") else { return nil }
+        var ordered: [String] = []
+        for key in required + pairs.map({ $0.0 }) where !ordered.contains(key) {
+            ordered.append(key)
+        }
+        let pairMap = Dictionary(pairs, uniquingKeysWith: { _, new in new })
+        return ordered.compactMap { key in pairMap[key].map { "\(key)=\($0)" } }.joined(separator: "; ")
+    }
+
+    /// 从剪贴板/文本导入登录信息；成功返回 true 并替换当前登录态
+    @discardableResult
+    func importCookie(_ raw: String) -> Bool {
+        guard let cleaned = Self.cleanedCookie(from: raw) else { return false }
+        setCookie(cleaned)
+        return true
+    }
+
     /// 把 115 的错误转成用户可读文案；会话失效（errno 990001）时自动退出登录
     func message(for error: Error) -> String {
         if case Cloud115Error.sessionExpired = error {

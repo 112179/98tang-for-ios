@@ -18,6 +18,7 @@ struct QRLogin115View: View {
     @State private var autoRefreshCount = 0
     @State private var generation = 0
     @State private var pollTask: Task<Void, Never>?
+    @State private var importError: String?
 
     private let maxAutoRefresh = 3
     private let pollInterval: UInt64 = 1_500_000_000
@@ -53,6 +54,21 @@ struct QRLogin115View: View {
             }
             .buttonStyle(.bordered)
             .disabled(loading)
+
+            Button {
+                importFromClipboard()
+            } label: {
+                Label("从剪贴板导入登录信息", systemImage: "square.and.arrow.down")
+            }
+            .buttonStyle(.bordered)
+            .disabled(loading)
+
+            if let importError {
+                Text(importError)
+                    .font(.caption2)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            }
 
             Text("登录态保存在本机 Keychain，退出后即清除。")
                 .font(.caption2)
@@ -92,6 +108,25 @@ struct QRLogin115View: View {
         } else {
             ProgressView()
                 .frame(width: 200, height: 200)
+        }
+    }
+
+    /// 从 115-pan-local 等 App 复制的 115 Cookie 直接登录，共用同一个会话。
+    @MainActor
+    private func importFromClipboard() {
+        let raw = UIPasteboard.general.string ?? ""
+        guard Cloud115Store.cleanedCookie(from: raw) != nil else {
+            importError = "剪贴板里没有有效的 115 登录信息（需要 UID/CID/SEID/KID，且不能是 _A1_ 网页会话）"
+            return
+        }
+        if store.importCookie(raw) {
+            importError = nil
+            generation += 1
+            pollTask?.cancel()
+            pollTask = nil
+            onLogin?()
+        } else {
+            importError = "导入失败：登录信息格式不正确"
         }
     }
 
