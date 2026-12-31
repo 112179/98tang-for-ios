@@ -20,7 +20,7 @@ final class LayoutSettings: ObservableObject {
     @Published var showQuickFab: Bool = true { didSet { save() } }     // 显示 ⚡ 快捷按钮
     @Published var showAcctBar: Bool = true { didSet { save() } }      // 显示 🔑 账号浮条
     @Published var horizontalPhotos: Bool = true { didSet { save() } }   // 帖子图片横向滑动排列
-    @Published var horizontalThreads: Bool = true { didSet { save() } }  // 帖子列表横向滑动翻页
+    @Published var horizontalThreads: Bool = false { didSet { save() } }  // 帖子列表横向滑动翻页（默认关闭）
 
     private let prefix = "layout."
 
@@ -47,7 +47,7 @@ final class LayoutSettings: ObservableObject {
         showQuickFab = flag("showQuickFab", true)
         showAcctBar = flag("showAcctBar", true)
         horizontalPhotos = flag("horizontalPhotos", true)
-        horizontalThreads = flag("horizontalThreads", true)
+        horizontalThreads = flag("horizontalThreads", false)
     }
 
     private func save() {
@@ -83,7 +83,7 @@ final class LayoutSettings: ObservableObject {
         showQuickFab = true
         showAcctBar = true
         horizontalPhotos = true
-        horizontalThreads = true
+        horizontalThreads = false
     }
 
     private var lastAppliedJSON: String?

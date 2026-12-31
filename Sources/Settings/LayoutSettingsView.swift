@@ -45,6 +45,8 @@ struct LayoutSettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                     Toggle("帖子图片横向排列可滑动浏览", isOn: $settings.horizontalPhotos)
                     Toggle("帖子列表横向滑动", isOn: $settings.horizontalThreads)
+                    Text("默认关闭，保持竖向卡片列表；开启后可左右滑动翻阅帖子。")
+                        .font(.caption).foregroundStyle(.secondary)
                 } header: {
                     Text("横向固定")
                 }

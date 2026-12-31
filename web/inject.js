@@ -8,12 +8,12 @@
   function initEarlyPrefs() {
     var root = document.documentElement;
     var hOn = true;
-    var htOn = true;
+    var htOn = false;
     try {
       hOn = localStorage.getItem('sht_hphoto_pref') !== '0';
     } catch (e) {}
     try {
-      htOn = localStorage.getItem('sht_hthreads_pref') !== '0';
+      htOn = localStorage.getItem('sht_hthreads_pref') === '1';
     } catch (e) {}
     window.__sht_hphoto_on = hOn;
     window.__sht_hthreads_on = htOn;
@@ -795,7 +795,7 @@
           for (var k = 0; k < batch.length; k++) {
             try { forceLoadImages(batch[k]); handleAddedNodePhotos(batch[k]); } catch (e) {}
           }
-          try { arrangeThreads(window.__sht_hthreads_on !== false); } catch (e) {}
+          try { arrangeThreads(window.__sht_hthreads_on === true); } catch (e) {}
         };
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
         else setTimeout(flush, 16);
@@ -811,7 +811,7 @@
     if (typeof MutationObserver !== 'function') return;
     if (document.body) {
       arrangePhotos(window.__sht_hphoto_on !== false);
-      arrangeThreads(window.__sht_hthreads_on !== false);
+      arrangeThreads(window.__sht_hthreads_on === true);
       attachThreadObserver();
       return;
     }
@@ -820,7 +820,7 @@
     earlyObs = new MutationObserver(function () {
       if (document.body) {
         try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {}
-        try { arrangeThreads(window.__sht_hthreads_on !== false); } catch (e) {}
+        try { arrangeThreads(window.__sht_hthreads_on === true); } catch (e) {}
         attachThreadObserver();
         if (earlyObs) earlyObs.disconnect();
       }
@@ -831,7 +831,7 @@
     [16, 50, 120, 250, 500].forEach(function (ms) {
       setTimeout(function () {
         try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {}
-        try { arrangeThreads(window.__sht_hthreads_on !== false); } catch (e) {}
+        try { arrangeThreads(window.__sht_hthreads_on === true); } catch (e) {}
       }, ms);
     });
   }
@@ -843,12 +843,12 @@
       // 处理新插入的帖子卡片
       if (node.matches && node.matches('.n5_htmk')) {
         arrangePhotos(window.__sht_hphoto_on !== false);
-        arrangeThreads(window.__sht_hthreads_on !== false);
+        arrangeThreads(window.__sht_hthreads_on === true);
         return;
       }
       if (node.querySelector && (node.querySelector('.n5_htnrtp') || node.querySelector('.n5_htmk'))) {
         arrangePhotos(window.__sht_hphoto_on !== false);
-        arrangeThreads(window.__sht_hthreads_on !== false);
+        arrangeThreads(window.__sht_hthreads_on === true);
         return;
       }
       // 详情页正文局部插入图片（如 AJAX 加载下一页）：
@@ -891,7 +891,7 @@
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
-      try { arrangePhotos(window.__sht_hphoto_on !== false); arrangeThreads(window.__sht_hthreads_on !== false); forceLoadImages(); } catch (e) {}
+      try { arrangePhotos(window.__sht_hphoto_on !== false); arrangeThreads(window.__sht_hthreads_on === true); forceLoadImages(); } catch (e) {}
       try { ping(); } catch (e) {}
       boot();
     });
@@ -1230,10 +1230,10 @@
       arrangePhotos(window.__sht_hphoto_on);
 
       if (opts.horizontalThreads !== undefined) {
-        window.__sht_hthreads_on = (opts.horizontalThreads !== false);
+        window.__sht_hthreads_on = (opts.horizontalThreads === true);
         try { localStorage.setItem('sht_hthreads_pref', window.__sht_hthreads_on ? '1' : '0'); } catch (e1) {}
       }
-      arrangeThreads(window.__sht_hthreads_on !== false);
+      arrangeThreads(window.__sht_hthreads_on === true);
 
       var qa = document.getElementById('__qa');
       var immersive = opts.immersive === true;

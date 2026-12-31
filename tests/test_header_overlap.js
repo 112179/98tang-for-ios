@@ -207,6 +207,27 @@ const results = [
       o.tl.children[2] === o.pg;
   }, 0),
 
+  runTest('horizontalThreads: 默认关闭时不启用横向轨道，且不影响 horizontalPhotos', (doc) => {
+    const tl = makeEl('div', 'threadlist', '', 'static', 400, 60); doc.body.appendChild(tl);
+    const c1 = makeEl('div', 'n5_htmk', 't1', 'static', 120, 68); tl.appendChild(c1);
+    const c2 = makeEl('div', 'n5_htmk', 't2', 'static', 120, 198); tl.appendChild(c2);
+    return { tl, c1, c2 };
+  }, (o, doc, w) => {
+    return w.__sht_hthreads_on === false &&
+      w.__sht_hphoto_on === true &&
+      doc.documentElement.classList.contains('sht-hphoto') &&
+      !doc.documentElement.classList.contains('sht-hthreads') &&
+      !doc.body.classList.contains('sht-hthreads') &&
+      !o.tl.classList.contains('sht-hthreads-host') &&
+      !o.tl.querySelector('.sht-thread-track') &&
+      o.c1.parentNode === o.tl &&
+      o.c2.parentNode === o.tl;
+  }, 0),
+
+  runTest('sht_hthreads_pref=1 时默认启用 __sht_hthreads_on', () => ({}), (_o, _doc, w) => {
+    return w.__sht_hthreads_on === true;
+  }, 0, { sht_hthreads_pref: '1' }),
+
   runTest('horizontalThreads: 仅 1 张卡片时不启用', (doc) => {
     const tl = makeEl('div', 'threadlist', '', 'static', 200, 60); doc.body.appendChild(tl);
     const c1 = makeEl('div', 'n5_htmk', 't1', 'static', 120, 68); tl.appendChild(c1);
