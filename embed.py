@@ -34,7 +34,7 @@ start_js = f'''(function () {{
       var hOn = localStorage.getItem('sht_hphoto_pref') !== '0';
       if (hOn) root.classList.add('sht-hphoto');
       window.__sht_hphoto_on = hOn;
-      var htOn = localStorage.getItem('sht_hthreads_pref') !== '0';
+      var htOn = localStorage.getItem('sht_hthreads_pref') === '1';
       window.__sht_hthreads_on = htOn;
     }} catch (e) {{}}
     try {{
