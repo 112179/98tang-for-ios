@@ -100,21 +100,113 @@ final class BrowserModel: NSObject, ObservableObject {
         openSettingsMenu()
     }
 
-    private func presentAlertSheet(title: String, message: String?, actions: [(String, () -> Void)]) {
+    private func presentAlertSheet(title: String, message: String?, actions: [(String, () -> Void)], retryCount: Int = 0) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in
+                self?.presentAlertSheet(title: title, message: message, actions: actions, retryCount: retryCount)
+            }
+            return
+        }
         guard let root = Self.keyWindowRoot() else { return }
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .actionSheet)
+        guard let vc = Self.topPresenter(from: root) else {
+            if retryCount < 5 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                    self?.presentAlertSheet(title: title, message: message, actions: actions, retryCount: retryCount + 1)
+                }
+            }
+            return
+        }
+        // iPad / 容器 regular 宽度下优先使用 .alert，彻底规避 UIKit actionSheet popover 崩溃隐患
+        let style: UIAlertController.Style = Self.usesCompactActionSheet(for: vc) ? .actionSheet : .alert
+        let alert = UIAlertController(title: title, message: message, preferredStyle: style)
         for (label, handler) in actions {
             alert.addAction(UIAlertAction(title: label, style: .default) { _ in handler() })
         }
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
-        var vc = root
-        while let next = vc.presentedViewController { vc = next }
+        Self.configurePopoverIfNeeded(for: alert, sourceView: vc.view)
         vc.present(alert, animated: true)
     }
 
     static func keyWindowRoot() -> UIViewController? {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return nil }
-        return scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let orderedScenes = scenes.filter { $0.activationState == .foregroundActive }
+            + scenes.filter { $0.activationState == .foregroundInactive }
+            + scenes.filter { $0.activationState != .foregroundActive && $0.activationState != .foregroundInactive }
+
+        for scene in orderedScenes {
+            if let vc = scene.windows.first(where: { $0.isKeyWindow && !$0.isHidden && $0.rootViewController != nil })?.rootViewController {
+                return vc
+            }
+            if let vc = scene.windows.first(where: { !$0.isHidden && $0.rootViewController != nil })?.rootViewController {
+                return vc
+            }
+            if let vc = scene.windows.first(where: { $0.rootViewController != nil })?.rootViewController {
+                return vc
+            }
+        }
+        return nil
+    }
+
+    static func topPresenter(from root: UIViewController) -> UIViewController? {
+        var vc = root
+        while let next = vc.presentedViewController {
+            if next.isBeingDismissed { return nil }
+            vc = next
+        }
+        if vc.isBeingPresented || vc.isBeingDismissed { return nil }
+        if vc.viewIfLoaded?.window == nil {
+            if root !== vc,
+               root.viewIfLoaded?.window != nil,
+               root.presentedViewController == nil,
+               !root.isBeingPresented,
+               !root.isBeingDismissed {
+                return root
+            }
+            return nil
+        }
+        return vc
+    }
+
+    static func usesCompactActionSheet(for presenter: UIViewController) -> Bool {
+        UIDevice.current.userInterfaceIdiom != .pad
+            && presenter.traitCollection.userInterfaceIdiom != .pad
+            && presenter.traitCollection.horizontalSizeClass != .regular
+    }
+
+    static func configurePopoverIfNeeded(for alert: UIAlertController, sourceView: UIView) {
+        guard alert.preferredStyle == .actionSheet,
+              let popover = alert.popoverPresentationController else { return }
+        popover.sourceView = sourceView
+        let bounds = sourceView.bounds
+        let x = bounds.width > 0 ? bounds.midX : 0
+        let y = bounds.height > 0 ? max(bounds.minY, bounds.maxY - 60) : 0
+        popover.sourceRect = CGRect(x: x, y: y, width: 1, height: 1)
+        popover.permittedArrowDirections = [.down, .any]
+    }
+
+    static func presentAlert(_ alert: UIAlertController, retryCount: Int = 0, onUnavailable: (() -> Void)? = nil) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async {
+                Self.presentAlert(alert, retryCount: retryCount, onUnavailable: onUnavailable)
+            }
+            return
+        }
+        guard let root = Self.keyWindowRoot() else {
+            onUnavailable?()
+            return
+        }
+        guard let vc = Self.topPresenter(from: root) else {
+            if retryCount < 5 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    Self.presentAlert(alert, retryCount: retryCount + 1, onUnavailable: onUnavailable)
+                }
+            } else {
+                onUnavailable?()
+            }
+            return
+        }
+        Self.configurePopoverIfNeeded(for: alert, sourceView: vc.view)
+        vc.present(alert, animated: true)
     }
 
     /// 网页提交登录表单后回调：未保存或密码变化时询问是否保存到 Keychain
@@ -131,7 +223,6 @@ final class BrowserModel: NSObject, ObservableObject {
                 }
                 return
             }
-            guard let root = Self.keyWindowRoot() else { return }
             let isUpdate = accountStore.accounts.contains(where: { $0.username == u })
             let alert = UIAlertController(
                 title: isUpdate ? "更新已保存的密码？" : "保存账号密码？",
@@ -142,9 +233,7 @@ final class BrowserModel: NSObject, ObservableObject {
             alert.addAction(UIAlertAction(title: isUpdate ? "更新保存" : "保存", style: .default) { [weak self] _ in
                 self?.accountStore.upsert(username: u, password: p)
             })
-            var vc = root
-            while let next = vc.presentedViewController { vc = next }
-            vc.present(alert, animated: true)
+            Self.presentAlert(alert)
         case "loginPageReady":
             guard let acc = accountStore.preferredAutoFillAccount else { return }
             let js = AccountManagerView.makeJSString(username: acc.username, password: acc.password)

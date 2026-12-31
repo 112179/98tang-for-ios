@@ -247,16 +247,22 @@ struct BrowserWebView: UIViewRepresentable {
 
         private func presentAlert(title: String, message: String, confirm: String?,
                                   completion: @escaping (Bool) -> Void) {
-            guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                  let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else {
-                completion(false); return
+            Task { @MainActor in
+                var finished = false
+                let finish: (Bool) -> Void = { value in
+                    guard !finished else { return }
+                    finished = true
+                    completion(value)
+                }
+                let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: confirm == nil ? "知道了" : "取消", style: .cancel) { _ in finish(false) })
+                if let confirm {
+                    alert.addAction(UIAlertAction(title: confirm, style: .default) { _ in finish(true) })
+                }
+                BrowserModel.presentAlert(alert) {
+                    finish(false)
+                }
             }
-            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: confirm == nil ? "知道了" : "取消", style: .cancel) { _ in completion(false) })
-            if let confirm { alert.addAction(UIAlertAction(title: confirm, style: .default) { _ in completion(true) }) }
-            var controller = root
-            while let next = controller.presentedViewController { controller = next }
-            controller.present(alert, animated: true)
         }
 
         // MARK: navigation
