@@ -9,7 +9,7 @@
   overflow: hidden !important;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 1400px) {
 
   html, body {
     background: #f2f3f5 !important;
@@ -27,7 +27,7 @@
   /* 顶部固定栏由站点负责，内容顶部偏移由 inject.js 在外层容器上幂等计算，避免遮挡分类栏 */
 
   /* 排序 / 筛选：分类栏必须可见且可点击，不能被固定头部盖住 */
-  .n5_ztflsx, .n5_zdtys {
+  .n5_ztflsx, .n5_ztsx, .n5_ztfl, .n5_zdtys {
     position: relative !important;
     top: auto !important;
     z-index: 1 !important;
@@ -45,7 +45,7 @@
     margin: 0 !important;
     padding: 6px 12px !important;
   }
-  .n5_ztflsx ul, .n5_zdtys ul {
+  .n5_ztflsx ul, .n5_ztsx ul, .n5_ztfl ul, .n5_zdtys ul {
     display: flex !important;
     gap: 8px;
     overflow-x: auto;
@@ -178,6 +178,8 @@ html.sht-hphoto .sht-hscroll {
   overflow-x: auto !important;
   overflow-y: hidden !important;
   -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   margin: 8px 0 12px 0 !important;
   padding: 2px 2px 6px 2px !important;
@@ -186,13 +188,14 @@ html.sht-hphoto .sht-hscroll {
   scrollbar-width: none !important;
 }
 html.sht-hphoto .sht-hscroll::-webkit-scrollbar { display: none !important; }
-html.sht-hphoto .sht-hscroll > img,
-html.sht-hphoto .sht-hscroll > a,
-html.sht-hphoto .sht-hscroll > div {
+html.sht-hphoto .sht-hscroll > * {
   flex: 0 0 72% !important;
   width: 72% !important;
   max-width: 72% !important;
   margin: 0 !important;
+  padding: 0 !important;
+  display: block !important;
+  box-sizing: border-box !important;
   scroll-snap-align: start;
 }
 html.sht-hphoto .sht-hscroll img {
@@ -202,6 +205,21 @@ html.sht-hphoto .sht-hscroll img {
   object-fit: cover !important;
   border-radius: 10px !important;
   display: block !important;
+  margin: 0 !important;
+}
+html.sht-hphoto .sht-hscroll br { display: none !important; }
+html:not(.sht-hphoto) .sht-hscroll {
+  display: block !important;
+  overflow: visible !important;
+  white-space: normal !important;
+}
+html:not(.sht-hphoto) .sht-hscroll > * {
+  width: auto !important;
+  max-width: 100% !important;
+}
+html:not(.sht-hphoto) .sht-hscroll img {
+  height: auto !important;
+  max-height: none !important;
 }
 html.sht-hphoto .n5_htnrtp:not(.style1) .sht-thumb-track {
   display: flex !important;
@@ -212,6 +230,8 @@ html.sht-hphoto .n5_htnrtp:not(.style1) .sht-thumb-track {
   overflow-x: auto !important;
   overflow-y: hidden !important;
   -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
+  overscroll-behavior-x: contain;
   scrollbar-width: none !important;
   margin: 0 0 6px 0 !important;
   max-width: 100% !important;
