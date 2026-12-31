@@ -1,6 +1,7 @@
 import Foundation
 
 /// 自定义论坛基础网址（支持镜像站切换）
+@MainActor
 final class SiteConfig: ObservableObject {
     static let shared = SiteConfig()
     private let baseDefaultsKey = "site.baseURL"

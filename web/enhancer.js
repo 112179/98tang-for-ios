@@ -958,11 +958,13 @@ function isCommonJsLoaded(timeout = 4000) {
                     loadingElementVisible = false;
                     if (typeof cb === 'function') await cb()
                     updateButtonStates();
+                    clearTimeout(loadingTimer);
                     loadingObserver.disconnect();
                 }
             });
 
             loadingObserver.observe(document.body, { childList: true, subtree: true });
+            const loadingTimer = setTimeout(() => loadingObserver.disconnect(), 15000);
         };
 
         const observeAlreadyRateForm = async (cb) => {
@@ -973,10 +975,12 @@ function isCommonJsLoaded(timeout = 4000) {
                     clicked = true;
                     cb && await cb()
                     updateButtonStates();
+                    clearTimeout(alreadyTimer);
                     obs.disconnect(); // 停止观察表单
                 }
             });
             rateObserver.observe(document.body, { childList: true, subtree: true });
+            const alreadyTimer = setTimeout(() => rateObserver.disconnect(), 15000);
         };
 
         const observeRateForm = () => {
@@ -989,10 +993,12 @@ function isCommonJsLoaded(timeout = 4000) {
                         const scoreInput = document.querySelector('#score8');
                         if (scoreInput) scoreInput.value = scoreValue;
                     }
+                    clearTimeout(rateTimer);
                     obs.disconnect(); // 停止观察表单
                 }
             });
             rateObserver.observe(document.body, { childList: true, subtree: true });
+            const rateTimer = setTimeout(() => rateObserver.disconnect(), 15000);
         };
 
         // 初次更新按钮状态

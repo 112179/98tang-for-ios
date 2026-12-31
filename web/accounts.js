@@ -158,6 +158,16 @@
     }
   }
 
+  function checkLoginPage() {
+    if (!findLoginFields(document)) return false;
+    injectLoginBar();
+    if (!window.__shtAutoFilledNotified) {
+      window.__shtAutoFilledNotified = true;
+      post({ type: 'loginPageReady' });
+    }
+    return true;
+  }
+
   function start() {
     document.addEventListener('submit', function (e) {
       // 只对包含密码框的表单上报登录凭据
@@ -166,22 +176,24 @@
         if (form && form.querySelector && form.querySelector('input[type="password"]')) handleSubmit();
       } catch (err) {}
     }, true);
-    document.addEventListener('click', onDocClick, true);
-
-    // 仅在当前页存在密码框时展示「账号密码」小浮条，并自动填充（是否填由原生 __shtTryAutoFill 控制）
-    var tick = 0;
-    var timer = setInterval(function () {
-      tick++;
-      if (findLoginFields(document)) {
-        injectLoginBar();
-        // 向原生上报“当前在登录页”，原生决定是否下发自动填充
-        if (!window.__shtAutoFilledNotified) {
-          window.__shtAutoFilledNotified = true;
-          post({ type: 'loginPageReady' });
+    document.addEventListener('click', function (e) {
+      onDocClick(e);
+      try {
+        if (e.target && e.target.closest && e.target.closest('a[href*="logging"], a[href*="member.php"], .logbtn, [onclick*="login"]')) {
+          setTimeout(checkLoginPage, 300);
         }
-      }
-      if (tick >= 20) clearInterval(timer);
-    }, 1500);
+      } catch (err) {}
+    }, true);
+
+    // 非登录页只检查一次，避免 30s 周期轮询空转
+    if (checkLoginPage()) return;
+    if (/member\.php|logging|login/i.test(location.href || '')) {
+      var tick = 0;
+      var timer = setInterval(function () {
+        tick++;
+        if (checkLoginPage() || tick >= 10) clearInterval(timer);
+      }, 1500);
+    }
   }
 
   if (document.readyState === 'loading') {

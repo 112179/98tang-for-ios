@@ -15,6 +15,7 @@ enum ThemeMode: String, CaseIterable, Identifiable {
 }
 
 /// 夜间/护眼模式 + 沉浸阅读模式（持久化到 UserDefaults）
+@MainActor
 final class AppearanceSettings: ObservableObject {
     static let shared = AppearanceSettings()
 

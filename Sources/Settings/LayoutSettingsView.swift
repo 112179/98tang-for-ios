@@ -6,15 +6,42 @@ struct LayoutSettingsView: View {
     weak var webView: WKWebView?
     var onClose: () -> Void
 
+    private struct WebLayoutSnapshot: Equatable {
+        let lockHorizontal: Bool
+        let topExtra: Double
+        let sidePadding: Double
+        let fontScale: Double
+        let fabSideLeft: Bool
+        let fabOffsetY: Double
+        let fabScale: Double
+        let showQuickFab: Bool
+        let showAcctBar: Bool
+        let horizontalPhotos: Bool
+    }
+
+    private var webLayoutSnapshot: WebLayoutSnapshot {
+        WebLayoutSnapshot(
+            lockHorizontal: settings.lockHorizontal,
+            topExtra: settings.topExtra,
+            sidePadding: settings.sidePadding,
+            fontScale: settings.fontScale,
+            fabSideLeft: settings.fabSideLeft,
+            fabOffsetY: settings.fabOffsetY,
+            fabScale: settings.fabScale,
+            showQuickFab: settings.showQuickFab,
+            showAcctBar: settings.showAcctBar,
+            horizontalPhotos: settings.horizontalPhotos
+        )
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Toggle("固定横向位置（禁止左右滑动移位）", isOn: $settings.lockHorizontal)
-                        .onChange(of: settings.lockHorizontal) { _ in apply() }
                     Text("开启后网页无法左右拖动，位置固定居中，避免横向漂移导致顶栏错位。")
-                    Toggle("帖子图片横向排列可滑动浏览", isOn: $settings.horizontalPhotos)
                         .font(.caption).foregroundStyle(.secondary)
+                    Toggle("帖子图片横向排列可滑动浏览", isOn: $settings.horizontalPhotos)
                 } header: {
                     Text("横向固定")
                 }
@@ -47,7 +74,6 @@ struct LayoutSettingsView: View {
                 } header: {
                     Text("悬浮按钮位置与大小")
                 }
-                .onChange(of: settings.fabOffsetY) { _ in apply() }
 
                 Section {
                     Button("恢复全部默认布局", role: .destructive) {
@@ -62,14 +88,7 @@ struct LayoutSettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { onClose() } }
             }
         }
-        .onChange(of: settings.fabSideLeft) { _ in apply() }
-        .onChange(of: settings.fabScale) { _ in apply() }
-        .onChange(of: settings.showQuickFab) { _ in apply() }
-        .onChange(of: settings.showAcctBar) { _ in apply() }
-        .onChange(of: settings.horizontalPhotos) { _ in apply() }
-        .onChange(of: settings.topExtra) { _ in apply() }
-        .onChange(of: settings.sidePadding) { _ in apply() }
-        .onChange(of: settings.fontScale) { _ in apply() }
+        .onChange(of: webLayoutSnapshot) { _ in apply() }
         .onAppear { apply() }
     }
 
@@ -88,7 +107,6 @@ struct LayoutSettingsView: View {
                 // 拖动中也会实时生效
                 _ = editing
             }
-            .onChange(of: value.wrappedValue) { _ in apply() }
         }
     }
 

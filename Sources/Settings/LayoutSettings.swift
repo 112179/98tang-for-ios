@@ -3,6 +3,7 @@ import SwiftUI
 import WebKit
 
 /// 界面布局、位置与大小自定义参数（持久化到 UserDefaults，实时应用到网页与原生底栏）
+@MainActor
 final class LayoutSettings: ObservableObject {
     static let shared = LayoutSettings()
 

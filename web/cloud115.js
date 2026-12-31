@@ -148,16 +148,15 @@
       var els = document.querySelectorAll(CANDIDATE_SELECTOR);
       for (var i = 0; i < els.length; i++) {
         var el = els[i];
-        var ctx = hasDownloadContext(el);
         for (var j = 0; j < ATTRS.length; j++) {
           var val = el.getAttribute ? el.getAttribute(ATTRS[j]) : el[ATTRS[j]];
-          if (val) extractFromText(String(val), ctx, links, seen);
+          if (val) extractFromText(String(val), false, links, seen);
         }
       }
     } catch (e) {}
     try {
       var body = document.body;
-      var txt = body ? ((typeof body.innerText === 'string' && body.innerText) || body.textContent || '') : '';
+      var txt = body ? (body.textContent || '') : '';
       if (txt) extractFromText(txt, null, links, seen);
     } catch (e) {}
     if (links.length > MAX_LINKS) links.length = MAX_LINKS;
@@ -261,19 +260,24 @@
     } catch (e) {}
     try { window.addEventListener('popstate', scheduleScan); } catch (e) {}
 
-    var poll = setInterval(function () {
-      var now = Date.now();
-      if (now - LOAD_START > ACTIVE_WINDOW_MS) { clearInterval(poll); return; }
-      if (document.visibilityState && document.visibilityState !== 'visible') return;
-      sendDetected(false);
-    }, POLL_INTERVAL_MS);
+    var isContainer = false;
+    try { isContainer = /GNOIX|LC_HOME_PATH/i.test((navigator && navigator.userAgent) || ''); } catch (e) {}
+    var poll = null;
+    if (!isContainer) {
+      poll = setInterval(function () {
+        var now = Date.now();
+        if (now - LOAD_START > ACTIVE_WINDOW_MS) { clearInterval(poll); return; }
+        if (document.visibilityState && document.visibilityState !== 'visible') return;
+        sendDetected(false);
+      }, POLL_INTERVAL_MS);
+    }
 
     setupBoundedObserver();
 
     try {
       window.addEventListener('pagehide', function () {
         cleaned = true;
-        clearInterval(poll);
+        if (poll) clearInterval(poll);
         if (debounceTimer) clearTimeout(debounceTimer);
         if (makeupTimer) clearTimeout(makeupTimer);
       });
@@ -326,16 +330,9 @@
   }
   function scheduleQuickEntry() {
     injectQuickEntry();
-    setTimeout(injectQuickEntry, 800);
-    setTimeout(injectQuickEntry, 2000);
+    try { document.addEventListener('sht:qa-ready', injectQuickEntry); } catch (e) {}
   }
   try { document.addEventListener('DOMContentLoaded', scheduleQuickEntry); } catch (e) {}
-  var qTimerCount = 0;
-  var qTimer = setInterval(function () {
-    qTimerCount++;
-    injectQuickEntry();
-    if (qTimerCount >= 20) clearInterval(qTimer);
-  }, 1000);
   scheduleQuickEntry();
 
   start();

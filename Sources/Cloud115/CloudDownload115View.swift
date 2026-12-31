@@ -9,7 +9,8 @@ struct CloudFavoriteFolder: Codable, Identifiable, Equatable {
 }
 
 /// 115 保存位置收藏夹（持久化到 UserDefaults）
-final class CloudFolderFavorites: ObservableObject, @unchecked Sendable {
+@MainActor
+final class CloudFolderFavorites: ObservableObject {
     static let shared = CloudFolderFavorites()
     private static let storageKey = "cloud115.favoriteFolders"
 
@@ -251,21 +252,27 @@ private struct CloudFolderLevel: View {
         }
     }
 
+    @MainActor
     private func load() async {
         loading = true
         do {
             let result = try await store.api.files(cid: cid, limit: 100)
-            // 目录项超过 100 个时继续翻页，确保子文件夹都能列出
+            // 目录项超过 100 个时继续翻页，最多 50 页并响应任务取消
             var all = result.items.filter { $0.isDir }
             var offset = result.items.count
-            while offset < result.total, result.total > 0 {
+            var pages = 1
+            while offset < result.total, result.total > 0, pages < 50 {
+                try Task.checkCancellation()
                 let next = try await store.api.files(cid: cid, offset: offset, limit: 100)
                 if next.items.isEmpty { break }
                 all.append(contentsOf: next.items.filter { $0.isDir })
                 offset += next.items.count
+                pages += 1
             }
             folders = all
             error = nil
+        } catch is CancellationError {
+            // 页面退出取消加载，不显示错误
         } catch {
             self.error = store.message(for: error)
         }
@@ -328,6 +335,7 @@ private struct CloudDownload115Content: View {
     @State private var pickerRequest: CloudDirRoute?
     @State private var busy = false
     @State private var cancelRequested = false
+    @State private var submitTask: Task<Void, Never>?
     @State private var progressText = ""
     @State private var message: String?
     @State private var error: String?
@@ -363,7 +371,10 @@ private struct CloudDownload115Content: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if busy {
-                        Button(cancelRequested ? "正在取消…" : "取消") { cancelRequested = true }
+                        Button(cancelRequested ? "正在取消…" : "取消") {
+                            cancelRequested = true
+                            submitTask?.cancel()
+                        }
                             .disabled(cancelRequested)
                     } else {
                         Button("关闭") { close() }
@@ -721,7 +732,8 @@ private struct CloudDownload115Content: View {
         error = nil
         progressText = "正在提交 0/\(urls.count)…"
 
-        Task { @MainActor in
+        submitTask = Task { @MainActor in
+            defer { submitTask = nil }
             var remaining = urls
             var succeeded = 0
             var failedReasons: [String] = []
@@ -730,21 +742,24 @@ private struct CloudDownload115Content: View {
             // 提交前查重：magnet / ed2k 的 info hash 若已在 115 任务列表中，直接跳过，避免浪费云下载次数
             var existingHashes: Set<String> = []
             for stat in [12, 1] {
+                if cancelRequested || Task.isCancelled { break }
                 do {
                     let tasks = try await api.tasks(page: 1, stat: stat)
                     for task in tasks {
                         let h = task.hash.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         if !h.isEmpty { existingHashes.insert(h) }
                     }
+                } catch is CancellationError {
+                    break
                 } catch {
                     if case Cloud115Error.sessionExpired = error { expired = true }
                     break
                 }
             }
 
-            if !cancelRequested && !expired {
+            if !cancelRequested && !Task.isCancelled && !expired {
                 for (index, url) in urls.enumerated() {
-                    if cancelRequested { break }
+                    if cancelRequested || Task.isCancelled { break }
                     progressText = "正在提交 \(index + 1)/\(urls.count)…"
                     if let hash = Self.linkHash(url), existingHashes.contains(hash) {
                         succeeded += 1
@@ -765,6 +780,7 @@ private struct CloudDownload115Content: View {
                 }
             }
 
+            let wasCancelled = cancelRequested
             busy = false
             cancelRequested = false
             progressText = ""
@@ -773,7 +789,7 @@ private struct CloudDownload115Content: View {
             var summary: [String] = []
             if succeeded > 0 { summary.append("成功 \(succeeded) 个") }
             if !failedReasons.isEmpty { summary.append("失败 \(failedReasons.count) 个") }
-            if cancelRequested { summary.append("已取消") }
+            if wasCancelled { summary.append("已取消") }
             let text = summary.isEmpty ? (expired ? "登录已失效，请重新扫码" : "没有提交链接") : summary.joined(separator: "，")
             if expired {
                 message = nil

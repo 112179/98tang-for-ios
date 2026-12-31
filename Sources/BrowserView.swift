@@ -64,6 +64,19 @@ extension GuardedWebView: UIGestureRecognizerDelegate {
     }
 }
 
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    private weak var target: WKScriptMessageHandler?
+
+    init(_ target: WKScriptMessageHandler) {
+        self.target = target
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
+    }
+}
+
 struct BrowserWebView: UIViewRepresentable {
     @ObservedObject var model: BrowserModel
 
@@ -80,13 +93,17 @@ struct BrowserWebView: UIViewRepresentable {
         cfg.websiteDataStore = .default()
 
         let ucc = WKUserContentController()
-        // 容器里省掉 iframe（广告/统计）的整套脚本注入与解析，只注入主框架
-        ucc.addUserScript(WKUserScript(source: Injected.js,
+        // 两阶段主框架注入：startJS 仅负责首帧主题/横向图 class 与核心 CSS，endJS 在 DOM 解析完成后执行交互脚本
+        ucc.addUserScript(WKUserScript(source: Injected.startJS,
                                        injectionTime: .atDocumentStart,
-                                       forMainFrameOnly: RuntimeEnvironment.isContainer))
-        ucc.add(context.coordinator, name: "sht")
-        ucc.add(context.coordinator, name: "cloud115")
-        ucc.add(context.coordinator, name: "accountBridge")
+                                       forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: Injected.endJS,
+                                       injectionTime: .atDocumentEnd,
+                                       forMainFrameOnly: true))
+        let weakHandler = WeakScriptMessageHandler(context.coordinator)
+        ucc.add(weakHandler, name: "sht")
+        ucc.add(weakHandler, name: "cloud115")
+        ucc.add(weakHandler, name: "accountBridge")
         cfg.userContentController = ucc
 
         let wv = GuardedWebView(frame: .zero, configuration: cfg)
@@ -103,15 +120,24 @@ struct BrowserWebView: UIViewRepresentable {
         wv.scrollView.backgroundColor = .systemBackground
         if #available(iOS 16.4, *) { wv.isInspectable = true }
 
-        // 让站点直接下发触屏模板，避免首页是 1280 宽的桌面版
-        for c in Self.mobileCookies(forDomain: model.site.cookieDomain) {
-            wv.configuration.websiteDataStore.httpCookieStore.setCookie(c)
-        }
-
         context.coordinator.observe(wv)
         model.webView = wv
-        model.open()
+        // 等待 mobile=2 Cookie 写入完成后再发起首次导航，避免首跳命中桌面模板
+        model.plantMobileCookies { [weak model] in
+            model?.open()
+        }
         return wv
+    }
+
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        let ucc = uiView.configuration.userContentController
+        ucc.removeScriptMessageHandler(forName: "sht")
+        ucc.removeScriptMessageHandler(forName: "cloud115")
+        ucc.removeScriptMessageHandler(forName: "accountBridge")
+        uiView.navigationDelegate = nil
+        uiView.uiDelegate = nil
+        uiView.scrollView.delegate = nil
+        coordinator.cleanup()
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
@@ -137,6 +163,7 @@ struct BrowserWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIScrollViewDelegate {
         private let model: BrowserModel
         private var observations: [NSKeyValueObservation] = []
+        private var crashTimestamps: [Date] = []
 
         init(model: BrowserModel) {
             self.model = model
@@ -161,7 +188,12 @@ struct BrowserWebView: UIViewRepresentable {
             })
         }
 
-        deinit { observations.forEach { $0.invalidate() } }
+        func cleanup() {
+            observations.forEach { $0.invalidate() }
+            observations.removeAll()
+        }
+
+        deinit { cleanup() }
 
         // 注入脚本回执
         func userContentController(_ userContentController: WKUserContentController,
@@ -269,6 +301,20 @@ struct BrowserWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             handle(error)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            let now = Date()
+            crashTimestamps = crashTimestamps.filter { now.timeIntervalSince($0) <= 10 }
+            crashTimestamps.append(now)
+            if crashTimestamps.count <= 2 {
+                webView.reload()
+            } else {
+                DispatchQueue.main.async {
+                    self.model.isLoading = false
+                    self.model.failedMessage = "网页渲染进程频繁异常退出，请点击“重试”重新加载页面。"
+                }
+            }
         }
 
         private func handle(_ error: Error) {

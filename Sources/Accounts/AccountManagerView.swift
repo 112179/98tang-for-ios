@@ -118,8 +118,25 @@ struct AccountManagerView: View {
                         onClose()
                     }
                 } else {
+                    guard var comps = URLComponents(string: SiteConfig.shared.baseURLString) else {
+                        toastText = "站点地址格式无效，请检查自定义网址设置"
+                        showToast = true
+                        return
+                    }
+                    let basePath = comps.path.hasSuffix("/") ? String(comps.path.dropLast()) : comps.path
+                    comps.path = basePath + "/member.php"
+                    comps.queryItems = [
+                        URLQueryItem(name: "mod", value: "logging"),
+                        URLQueryItem(name: "action", value: "login"),
+                        URLQueryItem(name: "mobile", value: "2")
+                    ]
+                    guard let loginURL = comps.url else {
+                        toastText = "无法构造登录页地址，请检查自定义网址设置"
+                        showToast = true
+                        return
+                    }
                     onClose()
-                    wv?.load(URLRequest(url: URL(string: SiteConfig.shared.baseURLString + "/member.php?mod=logging&action=login&mobile=2")!))
+                    wv?.load(URLRequest(url: loginURL))
                     let fillJS = script
                     // 登录页加载完成后延时填入两次，确保触屏模板/弹窗渲染完成
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {

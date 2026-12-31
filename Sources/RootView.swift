@@ -4,6 +4,7 @@ struct RootView: View {
     @ObservedObject var model: BrowserModel
     @ObservedObject private var layout = LayoutSettings.shared
     @ObservedObject private var appearance = AppearanceSettings.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,6 +49,9 @@ struct RootView: View {
         .background(appearance.effectiveDark ? Color(white: 0.07) : Color(white: 0.97))
         .preferredColorScheme(appearance.effectiveDark ? .dark : .light)
         .onChange(of: appearance.immersive) { _ in model.applyAppearance() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { model.applyAppearance() }
+        }
         .sheet(isPresented: $model.showDiag) {
             DiagView(items: model.diag, url: model.webView?.url?.absoluteString ?? "")
                 .presentationDetents([.medium])

@@ -31,7 +31,7 @@ struct SiteSettingsView: View {
                         SiteConfig.shared.reset()
                         baseURLText = SiteConfig.shared.baseURLString
                         rewriteLinks = SiteConfig.shared.rewriteForumLinks
-                        model.open()
+                        model.plantMobileCookies { model.open() }
                     }
                     .foregroundStyle(.red)
                 } header: {
@@ -117,12 +117,14 @@ struct SiteSettingsView: View {
         guard URL(string: normalized)?.host != nil else { return }
         SiteConfig.shared.save(base: normalized, rewrite: rewriteLinks)
         baseURLText = normalized
-        if replaceCurrent, let cur = model.webView?.url {
-            let target = SiteConfig.rewriteURL(cur, toBase: normalized)
-            model.failedMessage = nil
-            model.webView?.load(URLRequest(url: target))
-        } else {
-            model.open()
+        model.plantMobileCookies {
+            if replaceCurrent, let cur = model.webView?.url {
+                let target = SiteConfig.rewriteURL(cur, toBase: normalized)
+                model.failedMessage = nil
+                model.webView?.load(URLRequest(url: target))
+            } else {
+                model.open()
+            }
         }
     }
 

@@ -15,6 +15,7 @@ struct ForumAccount: Codable, Identifiable, Equatable {
 }
 
 /// 论坛账号密码保存在本机 Keychain（service: com.minis.98tang.accounts），不写入文件或日志。
+@MainActor
 final class ForumAccountStore: ObservableObject {
     static let shared = ForumAccountStore()
 

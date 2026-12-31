@@ -237,7 +237,8 @@ struct QRLogin115View: View {
 
     @MainActor
     private func pollOnce(_ token: CloudQRToken, generation gen: Int) async -> PollStop {
-        for _ in 0..<maxPollsPerCode {
+        var polls = 0
+        while polls < maxPollsPerCode {
             do {
                 try await Task.sleep(nanoseconds: pollInterval)
             } catch {
@@ -245,6 +246,7 @@ struct QRLogin115View: View {
             }
             if Task.isCancelled || gen != generation { return .aborted }
             guard scenePhase == .active else { continue }
+            polls += 1
 
             do {
                 let value = try await Cloud115API.qrStatus(token)

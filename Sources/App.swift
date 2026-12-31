@@ -14,6 +14,7 @@ struct SHTApp: App {
 
 // MARK: - 浏览器状态
 
+@MainActor
 final class BrowserModel: NSObject, ObservableObject {
     @Published var title: String = "色花堂"
     @Published var progress: Double = 0
@@ -35,13 +36,34 @@ final class BrowserModel: NSObject, ObservableObject {
     let accountStore = ForumAccountStore.shared
     let layout = LayoutSettings.shared
     let appearance = AppearanceSettings.shared
-    private var themeTimer: Timer?
+    private nonisolated(unsafe) var themeTimer: Timer?
+
+    deinit {
+        themeTimer?.invalidate()
+    }
 
     weak var webView: WKWebView?
 
     var homeURL: URL { site.homeURL }
     var rootHost: String { site.hostSuffix }
     let site = SiteConfig.shared
+
+    func plantMobileCookies(completion: (() -> Void)? = nil) {
+        guard let wv = webView else {
+            completion?()
+            return
+        }
+        let cookies = BrowserWebView.mobileCookies(forDomain: site.cookieDomain)
+        let store = wv.configuration.websiteDataStore.httpCookieStore
+        let group = DispatchGroup()
+        for c in cookies {
+            group.enter()
+            store.setCookie(c) { group.leave() }
+        }
+        group.notify(queue: .main) {
+            completion?()
+        }
+    }
 
     func open(_ url: URL? = nil) {
         let target = url.map { site.rewriteLegacyURL($0) } ?? homeURL
