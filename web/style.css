@@ -239,6 +239,74 @@ html:not(.sht-hphoto) .n5_htnrtp:not(.style1) .sht-thumb-track { display: block 
 html:not(.sht-hphoto) .n5_htnrtp:not(.style1) .sht-thumb-track > a { width: auto !important; max-width: 100% !important; }
 html:not(.sht-hphoto) .n5_htnrtp:not(.style1) .sht-thumb-track img { height: auto !important; max-height: 220px !important; }
 
+
+/* ================= 帖子列表横向滑动翻页（html.sht-hthreads） ================= */
+html.sht-hthreads .threadlist.sht-hthreads-host {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  overflow-x: visible !important;
+}
+html.sht-hthreads .sht-thread-track {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  scroll-snap-type: x mandatory !important;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y !important;
+  padding: 8px 5% 12px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  scrollbar-width: none !important;
+}
+html.sht-hthreads .sht-thread-track::-webkit-scrollbar {
+  display: none !important;
+}
+html.sht-hthreads .sht-thread-track > .n5_htmk {
+  flex: 0 0 90% !important;
+  width: 90% !important;
+  max-width: 90% !important;
+  margin: 0 !important;
+  scroll-snap-align: center !important;
+  scroll-snap-stop: always;
+  box-sizing: border-box !important;
+  height: auto !important;
+  touch-action: pan-x pan-y !important;
+}
+/* 卡片内横向图片轨道在横向帖子模式下仍保持可独立横滑 */
+html.sht-hthreads.sht-hphoto .sht-thread-track .n5_htnrtp:not(.style1) .sht-thumb-track,
+html.sht-hthreads.sht-hphoto .sht-thread-track .sht-hscroll {
+  touch-action: pan-x pan-y !important;
+  overscroll-behavior-x: contain;
+}
+/* 夜间 / 护眼 / 沉浸模式兼容 */
+html.sht-hthreads.sht-dark .threadlist.sht-hthreads-host,
+html.sht-hthreads.sht-dark .sht-thread-track {
+  background: transparent !important;
+}
+html.sht-hthreads.sht-dark .sht-thread-track > .n5_htmk {
+  background: #1b1d22 !important;
+  box-shadow: none !important;
+  border-color: rgba(255,255,255,.07) !important;
+}
+html.sht-hthreads.sht-eyecare .threadlist.sht-hthreads-host,
+html.sht-hthreads.sht-eyecare .sht-thread-track {
+  background: transparent !important;
+}
+html.sht-hthreads.sht-eyecare .sht-thread-track > .n5_htmk {
+  background: #fbf2df !important;
+  box-shadow: none !important;
+}
+html.sht-hthreads.sht-immersive .sht-thread-track {
+  padding-top: 6px !important;
+  padding-bottom: 10px !important;
+}
+
 /* 列表缩略图：禁止灰底透明懒加载残留 */
 .n5_htnrtp img { opacity: 1 !important; visibility: visible !important; }
 .n5_htnrtp.style1 { overflow: visible !important; }

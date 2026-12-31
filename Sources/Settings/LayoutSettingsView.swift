@@ -17,6 +17,7 @@ struct LayoutSettingsView: View {
         let showQuickFab: Bool
         let showAcctBar: Bool
         let horizontalPhotos: Bool
+        let horizontalThreads: Bool
     }
 
     private var webLayoutSnapshot: WebLayoutSnapshot {
@@ -30,7 +31,8 @@ struct LayoutSettingsView: View {
             fabScale: settings.fabScale,
             showQuickFab: settings.showQuickFab,
             showAcctBar: settings.showAcctBar,
-            horizontalPhotos: settings.horizontalPhotos
+            horizontalPhotos: settings.horizontalPhotos,
+            horizontalThreads: settings.horizontalThreads
         )
     }
 
@@ -42,6 +44,7 @@ struct LayoutSettingsView: View {
                     Text("开启后网页无法左右拖动，位置固定居中，避免横向漂移导致顶栏错位。")
                         .font(.caption).foregroundStyle(.secondary)
                     Toggle("帖子图片横向排列可滑动浏览", isOn: $settings.horizontalPhotos)
+                    Toggle("帖子列表横向滑动", isOn: $settings.horizontalThreads)
                 } header: {
                     Text("横向固定")
                 }

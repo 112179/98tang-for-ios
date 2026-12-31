@@ -8,10 +8,15 @@
   function initEarlyPrefs() {
     var root = document.documentElement;
     var hOn = true;
+    var htOn = true;
     try {
       hOn = localStorage.getItem('sht_hphoto_pref') !== '0';
     } catch (e) {}
+    try {
+      htOn = localStorage.getItem('sht_hthreads_pref') !== '0';
+    } catch (e) {}
     window.__sht_hphoto_on = hOn;
+    window.__sht_hthreads_on = htOn;
     if (root && root.classList) {
       if (hOn) root.classList.add('sht-hphoto');
       else root.classList.remove('sht-hphoto');
@@ -763,10 +768,51 @@
 
   /* 早期图片横向化：DOM 解析阶段就捕获图片容器并立即横向排布，在用户看到第一帧前完成 */
   var earlyObs = null;
+  var threadObs = null;
+  var isMutatingThreads = false;
+  function attachThreadObserver() {
+    if (threadObs || typeof MutationObserver !== 'function' || !document.body) return;
+    var pendingRun = false;
+    var pendingNodes = [];
+    threadObs = new MutationObserver(function (muts) {
+      if (isMutatingThreads) return;
+      for (var i = 0; i < muts.length; i++) {
+        var added = muts[i].addedNodes || [];
+        for (var j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (!n || n.nodeType !== 1) continue;
+          if (n.classList && (n.classList.contains('sht-thumb-track') || n.classList.contains('sht-hscroll') || n.classList.contains('sht-thread-track'))) continue;
+          if ((n.matches && n.matches('.n5_htmk, .plc, .threadlist')) || (n.querySelector && (n.querySelector('.n5_htnrtp') || n.querySelector('.n5_htmk') || n.querySelector('.threadlist') || n.querySelector('img')))) {
+            pendingNodes.push(n);
+          }
+        }
+      }
+      if (pendingNodes.length && !pendingRun) {
+        pendingRun = true;
+        var flush = function () {
+          pendingRun = false;
+          var batch = pendingNodes.splice(0, pendingNodes.length);
+          for (var k = 0; k < batch.length; k++) {
+            try { forceLoadImages(batch[k]); handleAddedNodePhotos(batch[k]); } catch (e) {}
+          }
+          try { arrangeThreads(window.__sht_hthreads_on !== false); } catch (e) {}
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
+        else setTimeout(flush, 16);
+      }
+    });
+    var obsTarget = document.querySelector('#threadlist') || document.querySelector('.threadlist') || document.body;
+    try { threadObs.observe(obsTarget, { childList: true, subtree: true }); } catch (e) {}
+    if (obsTarget !== document.body) {
+      try { threadObs.observe(document.body, { childList: true, subtree: false }); } catch (e) {}
+    }
+  }
   function earlyArrangeLoop() {
     if (typeof MutationObserver !== 'function') return;
     if (document.body) {
       arrangePhotos(window.__sht_hphoto_on !== false);
+      arrangeThreads(window.__sht_hthreads_on !== false);
+      attachThreadObserver();
       return;
     }
     // document.body 尚未生成：监听 documentElement 子节点插入，body 一出现立即处理
@@ -774,38 +820,8 @@
     earlyObs = new MutationObserver(function () {
       if (document.body) {
         try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {}
-        // 长期轻量监听新增帖子卡片/正文（rAF 合批，仅处理增量节点）
-        var pendingRun = false;
-        var pendingNodes = [];
-        var childObs = new MutationObserver(function (muts) {
-          for (var i = 0; i < muts.length; i++) {
-            var added = muts[i].addedNodes || [];
-            for (var j = 0; j < added.length; j++) {
-              var n = added[j];
-              if (!n || n.nodeType !== 1) continue;
-              if (n.classList && (n.classList.contains('sht-thumb-track') || n.classList.contains('sht-hscroll'))) continue;
-              if ((n.matches && n.matches('.n5_htmk, .plc')) || (n.querySelector && (n.querySelector('.n5_htnrtp') || n.querySelector('.n5_htmk') || n.querySelector('img')))) {
-                pendingNodes.push(n);
-              }
-            }
-          }
-          if (pendingNodes.length && !pendingRun) {
-            pendingRun = true;
-            var flush = function () {
-              pendingRun = false;
-              var batch = pendingNodes.splice(0, pendingNodes.length);
-              for (var k = 0; k < batch.length; k++) {
-                try { forceLoadImages(batch[k]); handleAddedNodePhotos(batch[k]); } catch (e) {}
-              }
-            };
-            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
-            else setTimeout(flush, 16);
-          }
-        });
-        var obsTarget = document.querySelector('#threadlist') || document.querySelector('.threadlist') || document.body;
-        try { childObs.observe(obsTarget, { childList: true, subtree: true }); } catch (e) {}
-        // 同时监听 body 的直接子块（适配 SPA 下一页整段替换 #wp / #ct 的情况）
-        try { childObs.observe(document.body, { childList: true, subtree: false }); } catch (e) {}
+        try { arrangeThreads(window.__sht_hthreads_on !== false); } catch (e) {}
+        attachThreadObserver();
         if (earlyObs) earlyObs.disconnect();
       }
     });
@@ -813,7 +829,10 @@
     setTimeout(function () { try { earlyObs.disconnect(); } catch (e) {} }, 12000);
     // 同时跑几次极快重试（16ms/50ms/120ms/250ms），确保正文节点刚生成就完成横向化
     [16, 50, 120, 250, 500].forEach(function (ms) {
-      setTimeout(function () { try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {} }, ms);
+      setTimeout(function () {
+        try { arrangePhotos(window.__sht_hphoto_on !== false); } catch (e) {}
+        try { arrangeThreads(window.__sht_hthreads_on !== false); } catch (e) {}
+      }, ms);
     });
   }
 
@@ -824,10 +843,12 @@
       // 处理新插入的帖子卡片
       if (node.matches && node.matches('.n5_htmk')) {
         arrangePhotos(window.__sht_hphoto_on !== false);
+        arrangeThreads(window.__sht_hthreads_on !== false);
         return;
       }
       if (node.querySelector && (node.querySelector('.n5_htnrtp') || node.querySelector('.n5_htmk'))) {
         arrangePhotos(window.__sht_hphoto_on !== false);
+        arrangeThreads(window.__sht_hthreads_on !== false);
         return;
       }
       // 详情页正文局部插入图片（如 AJAX 加载下一页）：
@@ -869,7 +890,11 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { try { arrangePhotos(window.__sht_hphoto_on !== false); forceLoadImages(); } catch (e) {} try { ping(); } catch (e) {} boot(); });
+    document.addEventListener('DOMContentLoaded', function () {
+      try { arrangePhotos(window.__sht_hphoto_on !== false); arrangeThreads(window.__sht_hthreads_on !== false); forceLoadImages(); } catch (e) {}
+      try { ping(); } catch (e) {}
+      boot();
+    });
   } else {
     try { ping(); } catch (e) {} boot();
   }
@@ -1033,6 +1058,98 @@
     } catch (e) {}
   }
 
+  function setHThreadsClass(on) {
+    var rootEl = document.documentElement;
+    var bodyEl = document.body;
+    if (rootEl && rootEl.classList) {
+      if (on) rootEl.classList.add('sht-hthreads');
+      else rootEl.classList.remove('sht-hthreads');
+    }
+    if (bodyEl && bodyEl.classList) {
+      if (on) bodyEl.classList.add('sht-hthreads');
+      else bodyEl.classList.remove('sht-hthreads');
+    }
+  }
+
+  function unwrapThreadTrack(host, track) {
+    if (!track) return;
+    var parent = track.parentNode;
+    if (parent) {
+      while (track.children && track.children.length > 0) {
+        var child = track.children[0];
+        if (track.removeChild) track.removeChild(child);
+        else track.children.shift();
+        parent.insertBefore(child, track);
+      }
+      if (parent.removeChild) parent.removeChild(track);
+      else if (parent.children) {
+        var idx = parent.children.indexOf(track);
+        if (idx >= 0) parent.children.splice(idx, 1);
+      }
+    }
+    if (host && host.classList) host.classList.remove('sht-hthreads-host');
+  }
+
+  /* 帖子列表横向滑动翻页：仅当 .threadlist 存在且其中 .n5_htmk >= 2 时启用 */
+  function arrangeThreads(enable) {
+    if (isMutatingThreads) return false;
+    isMutatingThreads = true;
+    try {
+      var lists = document.querySelectorAll('.threadlist');
+      if (!enable) {
+        var oldTracks = document.querySelectorAll('.sht-thread-track');
+        for (var u = 0; u < oldTracks.length; u++) {
+          var tr = oldTracks[u];
+          var host = tr.parentNode;
+          unwrapThreadTrack(host, tr);
+        }
+        for (var li = 0; li < lists.length; li++) {
+          if (lists[li] && lists[li].classList) lists[li].classList.remove('sht-hthreads-host');
+        }
+        setHThreadsClass(false);
+        return false;
+      }
+
+      var anyActive = false;
+      for (var i = 0; i < lists.length; i++) {
+        var list = lists[i];
+        var cards = list.querySelectorAll('.n5_htmk');
+        var track = list.querySelector('.sht-thread-track');
+        if (cards.length < 2) {
+          if (track) unwrapThreadTrack(list, track);
+          else if (list.classList) list.classList.remove('sht-hthreads-host');
+          continue;
+        }
+        anyActive = true;
+        if (!track) {
+          track = document.createElement('div');
+          track.className = 'sht-thread-track';
+          var firstCard = cards[0];
+          var cardParent = firstCard.parentNode || list;
+          cardParent.insertBefore(track, firstCard);
+        }
+        if (list.classList) list.classList.add('sht-hthreads-host');
+        for (var c = 0; c < cards.length; c++) {
+          var card = cards[c];
+          if (card.parentNode !== track) {
+            if (card.parentNode && card.parentNode.removeChild) card.parentNode.removeChild(card);
+            else if (card.parentNode && card.parentNode.children) {
+              var ci = card.parentNode.children.indexOf(card);
+              if (ci >= 0) card.parentNode.children.splice(ci, 1);
+            }
+            track.appendChild(card);
+          }
+        }
+      }
+      setHThreadsClass(anyActive);
+      return anyActive;
+    } catch (e) {
+      return false;
+    } finally {
+      isMutatingThreads = false;
+    }
+  }
+
   function shtApplyTheme(opts) {
     try {
       if (!opts || typeof opts !== 'object') return false;
@@ -1075,10 +1192,10 @@
       }
       var side = parseFloat(opts.sidePadding || 0);
       if (side > 0) {
-        css += '.threadlist { padding-left: ' + (12 + side) + 'px !important; padding-right: ' + (12 + side) + 'px !important; }\n';
+        css += 'html:not(.sht-hthreads) .threadlist { padding-left: ' + (12 + side) + 'px !important; padding-right: ' + (12 + side) + 'px !important; }\n';
         css += '.plc { margin-left: ' + (12 + side) + 'px !important; margin-right: ' + (12 + side) + 'px !important; }\n';
         css += '.n5_ztflsx, .n5_zdtys { padding-left: ' + (12 + side) + 'px !important; padding-right: ' + (12 + side) + 'px !important; }\n';
-        css += '.n5_htmk { margin-left: ' + Math.min(8, side) + 'px !important; margin-right: ' + Math.min(8, side) + 'px !important; }\n';
+        css += 'html:not(.sht-hthreads) .n5_htmk { margin-left: ' + Math.min(8, side) + 'px !important; margin-right: ' + Math.min(8, side) + 'px !important; }\n';
       }
       var fs = parseFloat(opts.fontScale || 1);
       if (fs < 0.99 || fs > 1.01) {
@@ -1111,6 +1228,12 @@
       window.__sht_hphoto_on = (opts.horizontalPhotos !== false);
       try { localStorage.setItem('sht_hphoto_pref', window.__sht_hphoto_on ? '1' : '0'); } catch (e0) {}
       arrangePhotos(window.__sht_hphoto_on);
+
+      if (opts.horizontalThreads !== undefined) {
+        window.__sht_hthreads_on = (opts.horizontalThreads !== false);
+        try { localStorage.setItem('sht_hthreads_pref', window.__sht_hthreads_on ? '1' : '0'); } catch (e1) {}
+      }
+      arrangeThreads(window.__sht_hthreads_on !== false);
 
       var qa = document.getElementById('__qa');
       var immersive = opts.immersive === true;

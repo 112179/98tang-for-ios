@@ -173,7 +173,51 @@ const results = [
 
   runTest('sht_hphoto_pref=0 时不误置 __sht_hphoto_on 为 true', () => ({}), (_o, doc, w) => {
     return w.__sht_hphoto_on === false && !doc.documentElement.classList.contains('sht-hphoto');
-  }, 0, { sht_hphoto_pref: '0' })
+  }, 0, { sht_hphoto_pref: '0' }),
+
+  runTest('horizontalThreads: >=2 卡片时启用并包裹，关闭时完整恢复顺序', (doc) => {
+    const h = makeEl('div', 'n5_tbys', '', 'fixed', 45, 0); doc.body.appendChild(h);
+    const tl = makeEl('div', 'threadlist', '', 'static', 400, 60); doc.body.appendChild(tl);
+    const c1 = makeEl('div', 'n5_htmk', 't1', 'static', 120, 68); tl.appendChild(c1);
+    const c2 = makeEl('div', 'n5_htmk', 't2', 'static', 120, 198); tl.appendChild(c2);
+    const pg = makeEl('div', 'page', '', 'static', 40, 328); tl.appendChild(pg);
+    return { tl, c1, c2, pg };
+  }, (o, doc, w) => {
+    const onOk = w.__shtApplyLayout({ horizontalThreads: true, horizontalPhotos: true });
+    const track = o.tl.querySelector('.sht-thread-track');
+    const enabled = onOk === true &&
+      doc.documentElement.classList.contains('sht-hthreads') &&
+      doc.body.classList.contains('sht-hthreads') &&
+      o.tl.classList.contains('sht-hthreads-host') &&
+      !!track &&
+      track.children.length === 2 &&
+      track.children[0] === o.c1 &&
+      track.children[1] === o.c2 &&
+      o.pg.parentNode === o.tl;
+    if (!enabled) return false;
+    const offOk = w.__shtApplyLayout({ horizontalThreads: false });
+    return offOk === true &&
+      !doc.documentElement.classList.contains('sht-hthreads') &&
+      !doc.body.classList.contains('sht-hthreads') &&
+      !o.tl.classList.contains('sht-hthreads-host') &&
+      !o.tl.querySelector('.sht-thread-track') &&
+      o.tl.children.length === 3 &&
+      o.tl.children[0] === o.c1 &&
+      o.tl.children[1] === o.c2 &&
+      o.tl.children[2] === o.pg;
+  }, 0),
+
+  runTest('horizontalThreads: 仅 1 张卡片时不启用', (doc) => {
+    const tl = makeEl('div', 'threadlist', '', 'static', 200, 60); doc.body.appendChild(tl);
+    const c1 = makeEl('div', 'n5_htmk', 't1', 'static', 120, 68); tl.appendChild(c1);
+    return { tl, c1 };
+  }, (o, doc, w) => {
+    const ok = w.__shtApplyLayout({ horizontalThreads: true });
+    return ok === true &&
+      !doc.documentElement.classList.contains('sht-hthreads') &&
+      !doc.body.classList.contains('sht-hthreads') &&
+      !o.tl.querySelector('.sht-thread-track');
+  }, 0)
 ];
 
 const allPass = results.every(Boolean);

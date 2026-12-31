@@ -20,6 +20,7 @@ final class LayoutSettings: ObservableObject {
     @Published var showQuickFab: Bool = true { didSet { save() } }     // 显示 ⚡ 快捷按钮
     @Published var showAcctBar: Bool = true { didSet { save() } }      // 显示 🔑 账号浮条
     @Published var horizontalPhotos: Bool = true { didSet { save() } }   // 帖子图片横向滑动排列
+    @Published var horizontalThreads: Bool = true { didSet { save() } }  // 帖子列表横向滑动翻页
 
     private let prefix = "layout."
 
@@ -46,6 +47,7 @@ final class LayoutSettings: ObservableObject {
         showQuickFab = flag("showQuickFab", true)
         showAcctBar = flag("showAcctBar", true)
         horizontalPhotos = flag("horizontalPhotos", true)
+        horizontalThreads = flag("horizontalThreads", true)
     }
 
     private func save() {
@@ -62,6 +64,7 @@ final class LayoutSettings: ObservableObject {
         d.set(showQuickFab, forKey: prefix + "showQuickFab")
         d.set(showAcctBar, forKey: prefix + "showAcctBar")
         d.set(horizontalPhotos, forKey: prefix + "horizontalPhotos")
+        d.set(horizontalThreads, forKey: prefix + "horizontalThreads")
     }
 
     /// 页面导航后需要重新下发一次（JS 环境是新页面）
@@ -80,6 +83,7 @@ final class LayoutSettings: ObservableObject {
         showQuickFab = true
         showAcctBar = true
         horizontalPhotos = true
+        horizontalThreads = true
     }
 
     private var lastAppliedJSON: String?
@@ -106,6 +110,7 @@ final class LayoutSettings: ObservableObject {
             "showQuickFab": showQuickFab,
             "showAcctBar": showAcctBar,
             "horizontalPhotos": horizontalPhotos,
+            "horizontalThreads": horizontalThreads,
             "container": RuntimeEnvironment.isContainer,
             "immersive": AppearanceSettings.shared.immersive,
         ]
